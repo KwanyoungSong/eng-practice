@@ -3,6 +3,7 @@
 Claude Code 서브에이전트들이 closed-loop 방식으로 개인 영어회화 튜터 앱(폰·태블릿)을 만드는 프로젝트.
 
 ## 먼저 읽을 것
+0. `docs/NEXT_SESSION.md` — 세션을 이어 갈 때: 현재 위치, 재개 방법, 사람이 할 일, 환경 사실
 1. `loop/STATUS.md` — 현재 반복, 다음 차례 에이전트, 이번 범위
 2. `docs/02-workflow-closed-loop.md` — 단계·게이트·되돌림 규칙
 3. `docs/01-agents.md` — 에이전트 7개와 교차 검증 장치
