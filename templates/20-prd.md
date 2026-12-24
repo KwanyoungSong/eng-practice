@@ -2,10 +2,10 @@
 doc_id: iter-NN/20-prd
 stage: prd
 iteration: NN
-author_agent: G2-planner
+author_agent: planner
 inputs: [iter-01/10-research]
 status: draft            # draft | ready | approved | rejected | blocked
-next_agent: C1-architect
+next_agent: architect
 issues_closed: []
 issues_opened: []
 updated: YYYY-MM-DD

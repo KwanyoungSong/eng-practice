@@ -2,10 +2,10 @@
 doc_id: iter-NN/60-review
 stage: review
 iteration: NN
-author_agent: G3-reviewer
+author_agent: reviewer
 inputs: [iter-NN/30-design, iter-NN/40-dev-report, iter-NN/50-test-report]
 status: draft            # draft | ready | approved | rejected | blocked
-next_agent: C0-orchestrator
+next_agent: orchestrator
 issues_closed: []
 issues_opened: []
 updated: YYYY-MM-DD

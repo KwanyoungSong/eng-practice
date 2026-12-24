@@ -2,10 +2,10 @@
 doc_id: iter-NN/50-test-report
 stage: test
 iteration: NN
-author_agent: C3-tester
+author_agent: tester
 inputs: [iter-01/20-prd, iter-NN/30-design, iter-NN/40-dev-report]
 status: draft            # draft | ready | approved | rejected | blocked
-next_agent: G3-reviewer
+next_agent: reviewer
 issues_closed: []
 issues_opened: []
 updated: YYYY-MM-DD

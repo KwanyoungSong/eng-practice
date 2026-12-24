@@ -1,17 +1,21 @@
 # CLAUDE.md
 
-멀티 에이전트(Claude Code + Gemini) closed-loop 방식으로 개인 영어회화 튜터 앱(폰·태블릿)을 만드는 프로젝트.
+Claude Code 서브에이전트들이 closed-loop 방식으로 개인 영어회화 튜터 앱(폰·태블릿)을 만드는 프로젝트.
 
 ## 먼저 읽을 것
 1. `loop/STATUS.md` — 현재 반복, 다음 차례 에이전트, 이번 범위
 2. `docs/02-workflow-closed-loop.md` — 단계·게이트·되돌림 규칙
-3. 맡은 에이전트의 `prompts/<ID>.md`
+3. `docs/01-agents.md` — 에이전트 7개와 교차 검증 장치
 
-## 작업 규칙
+## 메인 세션의 역할: 디스패처
+- 루프 진행은 `/next`(한 단계) 또는 `/next auto`(다음 사람 게이트까지)로 한다. 사람의 결정은 `/gate`로 기록한다.
+- 메인 세션은 산출물(10~70 문서, 코드)을 직접 쓰지 않는다. 해당 서브에이전트(`.claude/agents/`)에게 맡긴다.
+- tester·reviewer를 부를 때 앞 단계의 요약이나 의견을 전달하지 않는다 (독립 검증). 파일 경로만 준다.
+- 게이트(브리프 확정, PRD 승인, 반복 종료)는 사람만 통과시킬 수 있다.
+
+## 공통 작업 규칙 (모든 에이전트)
 - 답변과 문서는 한국어. 코드, 식별자, 영어 학습 예문은 영어.
-- Claude Code가 맡는 역할: C0 Orchestrator, C1 Architect, C2 Developer, C3 Test Engineer (`docs/01-agents.md`).
-- 한 세션에서는 하나의 에이전트 역할만 수행한다. C3(테스트)는 C2와 다른 새 세션에서 실행한다.
-- 산출물은 `templates/`의 양식을 그대로 따르고 `loop/iter-NN/`에 저장, frontmatter를 채운다 (`docs/00-prompt-standard.md` §3).
+- 산출물은 `templates/` 양식을 그대로 따르고 `loop/iter-NN/`에 저장, frontmatter를 채운다 (`docs/00-prompt-standard.md` §3).
 - 작업이 끝나면 `loop/STATUS.md`의 "다음 차례"와 이력을 갱신한다. 새 결함·개선은 `loop/BACKLOG.md`에 ISS-ID로 등록한다.
 - 설계(`30-design.md`)에 없는 기능을 구현하지 않는다. 필요하면 dev-report의 "설계 변경 제안"에 기록한다.
 - 모르는 사실은 지어내지 말고 `[가정]`으로 표시한다.

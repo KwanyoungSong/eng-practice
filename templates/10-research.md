@@ -2,10 +2,10 @@
 doc_id: iter-NN/10-research
 stage: research
 iteration: NN
-author_agent: G1-researcher
+author_agent: researcher
 inputs: [docs/project-brief]
 status: draft            # draft | ready | approved | rejected | blocked
-next_agent: G2-planner
+next_agent: planner
 issues_closed: []
 issues_opened: []
 updated: YYYY-MM-DD

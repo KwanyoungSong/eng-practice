@@ -1,7 +1,7 @@
 # 00. 프롬프트 표준 형식 (Prompt Standard v1)
 
 AI의 결과물이 흔들리는 원인은 대부분 **모호한 목표, 빠진 맥락, 정해지지 않은 출력 형식, 완료 기준 부재**입니다.
-이 문서는 모든 에이전트 프롬프트가 따르는 **9개 블록 표준**을 정의합니다. `prompts/` 폴더의 모든 파일이 이 형식을 따릅니다.
+이 문서는 모든 에이전트 프롬프트가 따르는 **9개 블록 표준**을 정의합니다. `.claude/agents/`의 모든 서브에이전트 정의가 이 형식을 따릅니다.
 
 ---
 
@@ -79,10 +79,10 @@ AI의 결과물이 흔들리는 원인은 대부분 **모호한 목표, 빠진 �
 doc_id: iter-01/30-design        # 반복/파일명
 stage: design                    # research | prd | design | dev | test | review | summary
 iteration: 1
-author_agent: C1-architect
+author_agent: architect
 inputs: [iter-01/20-prd]         # 근거로 삼은 문서
 status: ready                    # draft | ready | approved | rejected | blocked
-next_agent: C2-developer
+next_agent: developer
 issues_closed: []                # 이번 문서로 해결한 BACKLOG ID
 issues_opened: [ISS-004]         # 새로 발견해 BACKLOG에 올린 ID
 updated: 2026-12-24
@@ -93,7 +93,7 @@ updated: 2026-12-24
 
 ## 4. 실패를 막는 10가지 작성 규칙
 
-1. **목표는 한 문장**: "좋은 앱 설계" ❌ → "MVP 화면 5개와 데이터 모델을 정의해 C2가 바로 구현할 수 있게 한다" ✅
+1. **목표는 한 문장**: "좋은 앱 설계" ❌ → "MVP 화면 5개와 데이터 모델을 정의해 developer가 바로 구현할 수 있게 한다" ✅
 2. **입력은 경로로**: "이전 내용 참고" ❌ → `loop/iter-01/20-prd.md` ✅
 3. **출력 형식은 템플릿으로 고정**: 자유 서술 금지, 섹션 이름 고정.
 4. **완료 기준은 검증 가능하게**: "품질 높게" ❌ → "`npm test` 통과, 커버리지 70% 이상" ✅
@@ -119,11 +119,29 @@ updated: 2026-12-24
 
 ---
 
-## 6. 도구별 전달 팁
+## 6. Claude Code 서브에이전트에 적용하기
 
-| 항목 | Claude Code | Gemini (CLI / 웹) |
-|------|-------------|-------------------|
-| 자동 로드 규칙 파일 | `CLAUDE.md` | `GEMINI.md` (Gemini CLI) |
-| 파일 참조 | 경로를 쓰면 직접 읽음 | CLI는 `@경로`로 첨부, 웹은 파일 업로드 |
-| 긴 문서 | 필요한 부분만 읽도록 경로·섹션 지정 | 긴 컨텍스트에 강함 → 전체 첨부 가능 |
-| 최신 정보 | 웹 검색 도구 사용 | Google 검색 grounding에 강함 → 리서치 배정 |
+표준 9개 블록은 서브에이전트 정의 파일(`.claude/agents/<이름>.md`)의 **본문**이 됩니다.
+
+```markdown
+---
+name: architect                      # 호출 이름 (소문자·하이픈)
+description: 3단계 설계. ...          # 언제 이 에이전트를 쓰는지 — 디스패처가 보고 고름
+tools: Read, Grep, Glob, Write, Edit  # 역할에 필요한 도구만 (생략하면 전부 허용)
+# model: opus                         # 선택: 다른 모델로 교차 검증 강화
+---
+
+## ROLE
+...
+## HANDOFF
+...
+```
+
+| 항목 | 방법 |
+|------|------|
+| 자동 로드 | 이 폴더에서 `claude` 실행 시 `CLAUDE.md`, `.claude/agents/`, `.claude/commands/`가 로드됨 |
+| 실행 | `/next`가 STATUS를 보고 해당 에이전트를 호출. 직접 부르려면 "architect 에이전트로 iter-01 설계를 해줘" |
+| 독립성 | 서브에이전트는 빈 컨텍스트에서 시작 → CONTEXT 블록의 파일 목록이 곧 그 에이전트가 아는 전부 |
+| 역할 분리 | `tools`로 권한 제한 (예: reviewer는 Bash 없음) |
+| 결과 보고 | HANDOFF에 "마지막 응답" 형식을 정해 두면 디스패처가 짧게 확인 가능 |
+| 확인·수정 | `/agents` 명령으로 목록 확인과 편집 |

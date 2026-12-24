@@ -2,7 +2,7 @@
 doc_id: iter-NN/70-iteration-summary
 stage: summary
 iteration: NN
-author_agent: C0-orchestrator
+author_agent: orchestrator
 inputs: [iter-NN/*]
 status: draft            # draft | ready | approved | rejected | blocked
 next_agent: human-gate-B
@@ -17,7 +17,7 @@ updated: YYYY-MM-DD
 - [ ] S1 = 0, S2 = 0 (또는 이월 승인)
 - [ ] scope TASK 100% 완료
 - [ ] 자동 테스트 통과율 100%
-- [ ] G3 리뷰 완료, 모든 ISS 분류
+- [ ] reviewer 리뷰 완료, 모든 ISS 분류
 - [ ] 3회 재발 ISS 없음 (있으면 에스컬레이션)
 
 ## 2. 지표

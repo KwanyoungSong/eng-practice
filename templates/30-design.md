@@ -2,10 +2,10 @@
 doc_id: iter-NN/30-design
 stage: design
 iteration: NN
-author_agent: C1-architect
+author_agent: architect
 inputs: [iter-01/20-prd]
 status: draft            # draft | ready | approved | rejected | blocked
-next_agent: C2-developer
+next_agent: developer
 issues_closed: []
 issues_opened: []
 updated: YYYY-MM-DD

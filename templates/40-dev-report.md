@@ -2,10 +2,10 @@
 doc_id: iter-NN/40-dev-report
 stage: dev
 iteration: NN
-author_agent: C2-developer
+author_agent: developer
 inputs: [iter-NN/30-design]
 status: draft            # draft | ready | approved | rejected | blocked
-next_agent: C3-tester
+next_agent: tester
 issues_closed: []
 issues_opened: []
 updated: YYYY-MM-DD
@@ -32,4 +32,4 @@ updated: YYYY-MM-DD
 
 ## 5. 알려진 제한 / [가정]
 
-## 6. C3에게 전달 (중점 테스트 영역)
+## 6. tester에게 전달 (중점 테스트 영역)
