@@ -9,12 +9,14 @@ next_agent: developer
 issues_closed: []
 issues_opened: []
 updated: 2026-12-24
+revision: r2 (2026-12-24, Android 제외 — 사람 결정)
 ---
 
 # 30. 기술 설계
 
 > 근거: 20-prd.md(승인본, 게이트 A 2026-12-24), 10-research.md §5 기술 선택지, loop/STATUS.md 범위.
 > 표기: `[가정]` = 근거 없이 architect가 정한 값으로 §11에 모아 두었다. 버전은 2026-12-24에 `npm view`와 Expo 문서로 확인했다.
+> **r2 (2026-12-24)**: 사람 결정으로 대상 플랫폼에서 Android를 뺐다. 이제 iOS(iPhone·iPad)만 대상이다. React Native·Expo 크로스플랫폼 구조는 그대로 유지한다(근거: docs/project-brief.md §4·§8, BACKLOG ISS-001). 바뀐 곳은 §11 앞의 "개정 이력"에 있다.
 > 레슨 콘텐츠 원문은 planner가 병행 작성하는 `loop/iter-01/21-lessons.md`(나머지 8개)와 20-prd §5(INT-TRV-01)이다. 이 설계는 그 원문을 담을 **JSON 스키마**(§5.3)만 정한다.
 
 ## 1. 이번 반복 범위 (REQ / ISS)
@@ -25,7 +27,7 @@ updated: 2026-12-24
 | 비기능 요구 | NFR-01 ~ NFR-09 (NFR-09는 인터페이스·연결 지점만, 구현 안 함) |
 | 콘텐츠 | 레슨 9개(9칸 × -01). JSON 변환은 developer TASK(TASK-007~009), 원문은 planner |
 | 배정 ISS | 없음 (BACKLOG 비어 있음) |
-| 범위 밖 | REQ-020~027, -02 레슨 9개, 실시간 음성, 음소 발음 점수, 계정·결제 — 이 설계에서 TASK를 만들지 않고 §8 확장 포인트로만 둔다 |
+| 범위 밖 | **Android(ISS-001, r2)**, REQ-020~027, -02 레슨 9개, 실시간 음성, 음소 발음 점수, 계정·결제 — 이 설계에서 TASK를 만들지 않고 §8 확장 포인트로만 둔다 |
 
 ### 1.1 개발 환경 현황 (2026-12-24, Bash로 확인한 사실)
 | 항목 | 상태 | 영향 |
@@ -34,30 +36,32 @@ updated: 2026-12-24
 | Node / npm | v26.15.1 / 11.21.3 (`~/.local/node/bin`) | Expo SDK 58 요구(Node ≥ 22.13) 충족. PATH에 `~/.local/node/bin` 필요 |
 | Xcode | **미설치** (`xcode-select -p` = CommandLineTools만, `xcodebuild` 불가) | iOS 빌드 불가 → 사람이 Xcode 26.4 이상 설치 필요 (Expo SDK 58 요구) |
 | CocoaPods | 미설치 | `expo run:ios`가 설치 안내. `brew install cocoapods` 또는 gem 설치 필요 |
-| Android Studio / SDK / adb | **미설치** (`~/Library/Android/sdk` 없음, `adb` 없음) | Android 빌드 불가 → 사람이 Android Studio + SDK(compileSdk 37) 설치 필요 |
-| JDK | OpenJDK 11.0.10 (`/usr/bin/java`) | React Native Android 빌드는 JDK 17 필요 `[가정: RN 공식 환경 문서 기준]` → Android Studio 내장 JDK(JBR) 사용 권장 |
 | watchman | 미설치 | 선택 사항 (Metro 파일 감시 성능) |
 | git | 있음 | — |
 
+r2: Android가 범위에서 빠져 Android Studio·Android SDK·adb·JDK 17은 준비 목록에서 뺐다. Android를 다시 추가하면 그때 다시 확인한다.
+
 확인한 최신 버전(npm): expo 58.1.5, react-native 0.89.1(Expo SDK 58 문서 기준 짝은 0.88 — `create-expo-app`이 고르는 버전을 따른다), expo-router 58.1.2, expo-speech 58.0.4, expo-speech-recognition 58.2.0, expo-sqlite 58.0.20, expo-audio 58.0.12, zustand 5.1.1, wrangler 4.177.0, jest 30.5.2, vitest 5.1.2.
-Expo SDK 58 문서(docs.expo.dev/versions/latest): 최소 iOS 16.4, 최소 Android 7, compileSdk 37 / targetSdk 36, Xcode 26.4+, Node 22.13+.
+Expo SDK 58 문서(docs.expo.dev/versions/latest): 최소 iOS 16.4, Xcode 26.4+, Node 22.13+. (Android 쪽 값인 최소 Android 7, compileSdk 37 / targetSdk 36은 r2부터 범위 밖이고 참고로만 남긴다.)
 
 ## 2. ADR (설계 결정 기록)
 
 ### ADR-001 앱 프레임워크: React Native + Expo (SDK 58, development build)
-- 맥락: NFR-01 iOS·Android 폰·태블릿 4종 단일 코드베이스. 기기 내장 STT가 필요해 네이티브 모듈을 써야 한다. 무료 Apple 계정이라 EAS 클라우드 빌드 결과물은 실기기 설치 불가(10-research §5-2) → 로컬 빌드.
+- 맥락: NFR-01은 iPhone·iPad 2종이다(r2, ISS-001: Android 제외). 단, 나중에 Android를 다시 넣을 수 있도록 크로스플랫폼 단일 코드베이스 구조는 유지한다. 기기 내장 STT가 필요해 네이티브 모듈을 써야 한다. 무료 Apple 계정이라 EAS 클라우드 빌드 결과물은 실기기 설치 불가(10-research §5-2) → 로컬 빌드.
 - 선택지: (a) React Native + Expo dev build (b) Flutter (c) 각 OS 네이티브 2벌.
-- 결정: **(a)**. TypeScript, `expo-router`(파일 기반 네비게이션), Expo Go가 아니라 `npx expo prebuild` + `npx expo run:ios|android --device` 로컬 빌드. `app.json`의 `ios.bundleIdentifier`/`android.package` = `dev.personal.engpractice` `[가정]`.
-- 결과·트레이드오프: TTS(`expo-speech`)는 공식 SDK, STT(`expo-speech-recognition`)는 커뮤니티 모듈이지만 Expo SDK 버전을 따라가며 iOS·Android 양쪽 기기 내 인식·녹음 파일 저장을 지원한다. JS/TS 하나로 프록시(Cloudflare Workers)와 언어·도구(zod, 테스트)를 공유한다. 단점: Xcode·Android Studio 설치가 필수(§1.1), 무료 Apple 계정은 7일마다 재설치(D1 감수).
+- 결정: **(a)**. TypeScript, `expo-router`(파일 기반 네비게이션), Expo Go가 아니라 `npx expo prebuild` + `npx expo run:ios --device` 로컬 빌드. `app.json`의 `ios.bundleIdentifier` = `dev.personal.engpractice` `[가정]`.
+- 결과·트레이드오프: TTS(`expo-speech`)는 공식 SDK이고, STT(`expo-speech-recognition`)는 커뮤니티 모듈이다. STT 모듈은 Expo SDK 버전을 따라가며 iOS의 기기 내 인식과 녹음 파일 저장을 지원한다. JS/TS 하나로 프록시(Cloudflare Workers)와 언어·도구(zod, 테스트)를 공유한다. 단점: Xcode 설치가 필수(§1.1)이고, 무료 Apple 계정은 7일마다 재설치해야 한다(D1 감수).
+- **r2 — Android는 범위 밖, 구조는 유지**: Android 빌드·실기기 검증·Android 전용 설정은 이번 범위에 없다. 다만 RN+Expo를 고른 덕분에 Android를 다시 추가할 때 코드 구조를 바꿀 필요가 없다. 이 선택은 그대로 둔다. 코드에 이미 있는 Android 분기와 설정은 지우지 않는다. 쓰이지 않는 채로 남고, 검증 대상이 아니다. 트레이드오프: 단일 플랫폼만 보면 Swift 네이티브가 더 단순할 수 있다. 그래도 재추가 가능성과 이미 구현된 코드를 보고 RN+Expo를 유지한다.
 
 ### ADR-002 최소 OS 버전 (D4 미정 → `[가정]`)
 - 맥락: 사람이 기기 OS 버전을 아직 알려 주지 않았다(PRD D4). 기기 내 음성 인식, 녹음 파일 저장, iOS 1분 제한이 OS 버전에 따라 다르다.
-- 선택지: (a) Expo SDK 58 기본 최소치(iOS 16.4 / Android 7=API 24)로 설치 하한만 두고, 기능은 런타임 감지로 낮춤 (b) 최소 OS를 높게(iOS 17 / Android 13) 고정 (c) iOS 26 SpeechAnalyzer 전용.
-- 결정: **(a) 설치 하한 = iOS·iPadOS 16.4, Android 7.0(API 24)** — 모르는 기기를 빌드 단계에서 배제하지 않는다. **기능 보장(테스트 대상) 하한 `[가정]` = iOS·iPadOS 17, Android 12(API 31)**. 기능 감지 규칙:
-  - 기기 내 인식: iOS `supportsOnDeviceRecognition()`, Android `isOnDeviceRecognitionAvailable`/언어 팩 확인(expo-speech-recognition API). 불가하면 원격 인식으로 동작하고 NFR-08대로 오프라인에서 "인터넷 연결 필요" 표시.
-  - 녹음 파일 저장("내 목소리 듣기", REQ-006): `recordingOptions.persist` 지원 시만 버튼 표시 `[가정: Android 13+에서만 지원]`. 미지원 기기는 버튼 숨김 + "이 기기에서는 내 목소리 듣기를 지원하지 않아요" 안내.
-  - iOS 1분 제한: REQ-018의 60초 자동 종료로 흡수.
+- 선택지: (a) Expo SDK 58 기본 최소치(iOS 16.4)로 설치 하한만 두고, 기능은 런타임 감지로 낮춤 (b) 최소 OS를 높게(iOS 17) 고정 (c) iOS 26 SpeechAnalyzer 전용.
+- 결정: **(a) 설치 하한 = iOS·iPadOS 16.4**. 모르는 기기를 빌드 단계에서 배제하지 않기 위해서다. **기능 보장(테스트 대상) 하한 `[가정]` = iOS·iPadOS 17**. 기능 감지 규칙:
+  - 기기 내 인식: iOS `supportsOnDeviceRecognition()`(expo-speech-recognition API). 불가하면 원격 인식으로 동작하고, NFR-08대로 오프라인에서 "인터넷 연결 필요"를 표시한다.
+  - 녹음 파일 저장("내 목소리 듣기", REQ-006): `recordingOptions.persist`를 지원할 때만 버튼을 표시한다. iOS는 지원한다 `[가정]`. capabilities 감지는 그대로 두고, 미지원이면 버튼을 숨기고 "이 기기에서는 내 목소리 듣기를 지원하지 않아요"라고 안내한다.
+  - iOS 1분 제한: REQ-018의 60초 자동 종료로 흡수한다.
 - 결과·트레이드오프: 사람이 OS 버전을 알려 주면 §11 Q2에서 재확인한다. iOS 26 SpeechAnalyzer는 쓰지 않는다(모듈 지원 여부 미확인).
+- **r2 — Android는 범위 밖, 구조는 유지**: Android 최소치(설치 하한 API 24, 기능 보장 API 31)와 Android 감지 분기(`isOnDeviceRecognitionAvailable`, API ≥33 persist 판정)는 설계 요구에서 뺐다. 코드에 이미 있는 Android 분기는 지우지 않아도 된다. 검증 대상이 아니고, 재추가할 때 이 ADR에 Android 하한을 다시 정한다.
 
 ### ADR-003 상태 관리·로컬 저장: zustand(화면 세션) + expo-sqlite(영구 데이터)
 - 맥락: 계정 없음, 모든 학습 데이터 기기 저장(NFR-05c), 재시작 후 유지(REQ-002·015·016), "모두 삭제"(REQ-017), 상용화 시 동기화(REQ-024)를 위해 사용자 식별자 자리(NFR-09).
@@ -74,8 +78,9 @@ Expo SDK 58 문서(docs.expo.dev/versions/latest): 최소 iOS 16.4, 최소 Andro
 ### ADR-005 STT/TTS·음성 대화: 기기 내장 STT/TTS + 턴제 파이프라인
 - 맥락: 음성 우선 + 무료. 실시간 음성(REQ-023)은 범위 밖. NFR-03 지연 목표. NFR-05a 녹음 원본 외부 전송 금지.
 - 선택지: (a) 기기 STT → 프록시 LLM(텍스트) → 기기 TTS (b) 서버 Whisper STT (c) Gemini Live API.
-- 결정: **(a)**. TTS = `expo-speech`(`Speech.speak(text, {language:'en-US', rate, voice})`, `getAvailableVoicesAsync()`에서 `en-*` 음성만 설정에 노출). 속도 매핑: 0.75x → `rate 0.75`, 1.0x → `rate 1.0` `[가정: 플랫폼별 체감 속도 차이는 실기기 확인 후 상수 조정]`. STT = `expo-speech-recognition`(`lang:'en-US'`, `interimResults:true`, 기기 내 가능 시 `requiresOnDeviceRecognition:true`, 녹음 지원 시 `recordingOptions.persist:true`). 무음 5초는 앱 타이머(마지막 interim 결과 이후 5초)로, 최대 60초는 앱 타이머로 `stop()` 호출(REQ-018). 녹음 재생은 `expo-audio`.
-- 결과·트레이드오프: STT·TTS 비용·지연이 0에 가깝고 오디오는 기기 밖으로 나가지 않는다(단 원격 인식 모드는 OS 제공자에게 오디오가 갈 수 있음 → REQ-017 안내 문구에 포함). 기기마다 음색·인식 품질이 다르다. 대화 턴 지연은 사실상 LLM 왕복 = 대화 턴 지연의 대부분 → 턴 모델은 Flash-Lite 계열, 응답 길이 제한(§6 원칙), 스트리밍 없이 단일 응답.
+- 결정: **(a)**. TTS = `expo-speech`(`Speech.speak(text, {language:'en-US', rate, voice})`, `getAvailableVoicesAsync()`에서 `en-*` 음성만 설정에 노출). 속도 매핑: 0.75x → `rate 0.75`, 1.0x → `rate 1.0` `[가정: 체감 속도는 iPhone·iPad 실기기에서 확인한 뒤 상수 조정]`. STT = `expo-speech-recognition`(`lang:'en-US'`, `interimResults:true`, 기기 내 가능 시 `requiresOnDeviceRecognition:true`, 녹음 지원 시 `recordingOptions.persist:true`). 무음 5초는 앱 타이머(마지막 interim 결과 이후 5초)로, 최대 60초는 앱 타이머로 `stop()` 호출(REQ-018). 녹음 재생은 `expo-audio`.
+- 결과·트레이드오프: STT·TTS 비용·지연이 0에 가깝고 오디오는 기기 밖으로 나가지 않는다(단 원격 인식 모드에서는 Apple 음성 서버로 오디오가 갈 수 있다 → REQ-017 안내 문구에 포함). 기기마다 음색·인식 품질이 다르다. 대화 턴 지연은 대부분 LLM 왕복이다 → 턴 모델은 Flash-Lite 계열, 응답 길이 제한(§6 원칙), 스트리밍 없이 단일 응답.
+- **r2 — Android는 범위 밖, 구조는 유지**: 음성 처리 분기는 iOS 기준 하나다. 원격 인식 고지는 Apple 음성 서버만 적는다(Google 언급 제거). `TtsEngine`/`SttEngine` 어댑터(§8)는 플랫폼 중립 인터페이스로 그대로 두므로 Android를 재추가해도 화면 코드는 바뀌지 않는다.
 
 ### ADR-006 백엔드: Cloudflare Workers(Free) 무상태 프록시
 - 맥락: 키는 앱 번들 금지(NFR-04). 서버는 대화 텍스트를 저장·로그하지 않는다(NFR-05d). 무료.
@@ -96,7 +101,7 @@ Expo SDK 58 문서(docs.expo.dev/versions/latest): 최소 iOS 16.4, 최소 Andro
 - 결과·트레이드오프: 결정적·테스트 가능. 발음 자체가 아니라 "인식된 단어" 평가임을 화면 문구로 밝힌다.
 
 ### ADR-009 네비게이션·반응형 레이아웃
-- 맥락: NFR-02 폰 1칼럼 / 태블릿(짧은 변 ≥ 600) 2칸, 회전 시 상태 유지.
+- 맥락: NFR-02 폰(iPhone) 1칼럼 / 태블릿(iPad, 짧은 변 ≥ 600pt) 2칸, 회전 시 상태 유지.
 - 결정: `expo-router` Stack + 홈 화면 내부 상황 탭(세그먼트). 훅 `useLayout()` = `Math.min(width,height) >= 600 ? 'tablet' : 'phone'`(`useWindowDimensions`). 2칸은 같은 라우트 안에서 컴포넌트 배치만 바꾼다(라우트를 분기하지 않음 → 회전 시 상태 유지). `app.json` `orientation: "default"`, iOS `requireFullScreen: false`.
 - 결과·트레이드오프: 태블릿 전용 라우트가 없어 테스트가 단순. 폰 가로 모드는 1칼럼 유지.
 
@@ -104,7 +109,7 @@ Expo SDK 58 문서(docs.expo.dev/versions/latest): 최소 iOS 16.4, 최소 Andro
 
 ```mermaid
 flowchart LR
-  subgraph Device[기기: iPhone / iPad / Android 폰·태블릿]
+  subgraph Device[기기: iPhone / iPad]
     UI[화면 expo-router] --> Store[zustand 세션 상태]
     UI --> Speech[SpeechService<br/>expo-speech TTS / expo-speech-recognition STT]
     UI --> Cmp[compare·srs·routine lib<br/>순수 TS]
@@ -121,7 +126,7 @@ flowchart LR
     Adapter --> Gemini[GeminiProvider]
   end
   Gemini -- generateContent JSON --> GAPI[Gemini API 무료 등급]
-  Speech -. 원격 인식 모드일 때만 OS가 처리 .-> OSsrv[Apple/Google 음성 서버]
+  Speech -. 원격 인식 모드일 때만 OS가 처리 .-> OSsrv[Apple 음성 서버]
 ```
 
 **대화 턴 데이터 흐름 (REQ-008~010, NFR-03)**
@@ -188,7 +193,7 @@ sequenceDiagram
 | S15 | 마이크·음성 인식 안내 (모달) | REQ-018 | 원인별 문구: 권한 거부(이유 + "설정 열기" `Linking.openSettings()`) / 기기 인식 미지원(텍스트 입력 안내) / 오프라인+원격 인식("인터넷 연결 필요"). 대화에서는 "텍스트로 계속" 버튼 | 같은 모달, 최대 폭 520 |
 | S16 | 마무리 | REQ-004(6단계), 013, 015 | 오늘 학습 요약, 새 복습 카드 N개와 다음 복습일, 홈으로 | 같은 내용, 2열 요약 |
 
-공통: 터치 영역 ≥ 48dp/44pt, 글자 크기 확대 대응(`allowFontScaling` 기본 유지, 고정 높이 금지), 판정은 색 + 글자 병행(NFR-07), 모든 UI 문자열은 `app/src/i18n/ko.ts` 한곳(NFR-07).
+공통: 터치 영역 ≥ 44pt(r2: Android 48dp 기준 삭제, 코드에 48을 쓰고 있으면 그대로 두어도 된다 — 44pt 이상이므로), 글자 크기 확대 대응(`allowFontScaling` 기본 유지, 고정 높이 금지), 판정은 색 + 글자 병행(NFR-07), 모든 UI 문자열은 `app/src/i18n/ko.ts` 한곳(NFR-07).
 
 ## 5. 데이터 모델 / 콘텐츠 스키마
 
@@ -493,7 +498,7 @@ export interface SttEngine { start(o: SttOptions): void; stop(): void; capabilit
 
 | 항목 | 설계 | 검증 (TASK) |
 |------|------|------------|
-| AI 키 | Worker secret `GEMINI_API_KEY`만. 앱·저장소·`.env.example`에 없음. `proxy/.dev.vars`, `app/.env`는 gitignore (현재 `.gitignore`에 `.env`·`.env.*`는 있으나 `.dev.vars` 없음 → TASK-001에서 추가). 사람이 만든 Gemini 키 파일은 저장소 밖에 두거나 gitignore 대상 이름으로만 둔다 | TASK-047: 빌드 산출물(`ios`/`android` 번들, `npx expo export` 결과)에서 `AIza` 패턴 grep 0건 |
+| AI 키 | Worker secret `GEMINI_API_KEY`만. 앱·저장소·`.env.example`에 없음. `proxy/.dev.vars`, `app/.env`는 gitignore (현재 `.gitignore`에 `.env`·`.env.*`는 있으나 `.dev.vars` 없음 → TASK-001에서 추가). 사람이 만든 Gemini 키 파일은 저장소 밖에 두거나 gitignore 대상 이름으로만 둔다 | TASK-047: 빌드 산출물(`ios` 번들, `npx expo export --platform ios` 결과)에서 `AIza` 패턴 grep 0건 |
 | 앱 토큰 | `APP_TOKEN`(무작위 32바이트) — 비밀이 아님을 명시. 노출 시 secret 교체 + 재빌드 | TASK-023 401 테스트 |
 | 전송 데이터 | 텍스트만(녹음 파일 경로·오디오 필드 없음). 요청 스키마가 알 수 없는 필드 거부(zod `strict`) | TASK-023, TASK-047 |
 | 서버 로그 | 본문 로그 금지, `observability.enabled=false`, 오류 시 code·경로·지연만 | TASK-023 테스트: `console.*` 스파이로 본문 문자열 미출력 |
@@ -527,7 +532,7 @@ eng-practice/
 | 프록시 타입 검사 | `cd proxy && npm run typecheck` |
 | 프록시 로컬 실행 | `cd proxy && npx wrangler dev` (`.dev.vars`의 키 사용) |
 | 실시간 프롬프트 점검 (수동) | `cd proxy && npm run eval:live` |
-| 실기기 실행 | `cd app && npx expo run:ios --device` / `npx expo run:android --device` |
+| 실기기 실행 | `cd app && npx expo run:ios --device` (r2: `expo run:android` 행 삭제 — Android 범위 밖) |
 | 전체(개발 완료 기준) | 위 4개(app test·typecheck·validate, proxy test·typecheck) 모두 exit 0 |
 
 스캐폴딩 명령 예시(TASK-001): `npx create-expo-app@latest app --template default` → `cd app && npx expo install expo-speech expo-speech-recognition expo-audio expo-sqlite expo-network expo-build-properties` · `npm create cloudflare@latest proxy -- --type=hello-world --lang=ts` · `npm i zod zustand`.
@@ -554,7 +559,7 @@ eng-practice/
 | REQ-017 | S01, S14 삭제, wipe 트랜잭션, 녹음 삭제 | 018, 022, 032, 045 |
 | REQ-018 | S15, SttEngine 오류 매핑·5초/60초, 텍스트 대체 | 021, 032, 040 |
 | REQ-019 | 오류 코드표, TutorApiClient, expo-network, 힌트 대체 | 023, 024, 030, 040 |
-| NFR-01 | ADR-001·002, dev build, 실기기 빌드 | 001, 002, 003, 004, 047 |
+| NFR-01 | ADR-001·002, dev build, iOS 실기기 빌드(iPhone·iPad 2종, r2) | 001, 002, 003, 004(범위 제외 ISS-001), 047 |
 | NFR-02 | ADR-009 `useLayout`, 화면별 2칸 | 031, 034~045, 047 |
 | NFR-03 | 턴 모델·타임아웃·"생각 중", 지연 계측 | 024, 038, 046 |
 | NFR-04 | ADR-006 secret, 키 grep, 무료 플랜 | 001, 023, 029, 047 |
@@ -570,9 +575,9 @@ eng-practice/
 | TASK ID | 내용 | 관련 REQ/ISS | 의존 | 완료 기준 |
 |---------|------|-------------|------|----------|
 | TASK-001 | 저장소 스캐폴딩: `app/`(create-expo-app, TS, expo-router), `proxy/`(wrangler TS), §10.1 폴더, `.gitignore`에 `.dev.vars`·`app/.env`·`ios/`·`android/` 추가, `app/.env.example`(`EXPO_PUBLIC_PROXY_URL`, `EXPO_PUBLIC_APP_TOKEN` 빈 값) | NFR-01, 04 | — | `cd app && npm test` / `cd proxy && npm test`가 (빈 테스트 1개로) exit 0, `git check-ignore proxy/.dev.vars` 성공 |
-| TASK-002 | dev build 설정: expo 플러그인(speech-recognition, audio, sqlite, build-properties), 권한 문구 한국어(iOS 마이크·음성 인식, Android RECORD_AUDIO), `orientation:default`, iOS `requireFullScreen:false`, 설치 하한 iOS 16.4 / Android minSdk 24(ADR-002), bundle id | NFR-01, 02 | 001 | `cd app && npx expo prebuild --clean` 성공, 생성된 Info.plist·AndroidManifest에 권한 키 존재 (수동 확인 기록) |
-| TASK-003 | iOS 실기기 빌드·설치 (Personal Team), 7일 재설치 절차를 `app/README.md`에 기록. **전제: 사람이 Xcode 26.4+·CocoaPods 설치, Apple 계정 로그인** | NFR-01 | 002 | `npx expo run:ios --device`로 iPhone·iPad에서 빈 홈 화면 실행 (dev-report에 기기·OS 기록) |
-| TASK-004 | Android 실기기 빌드·설치. **전제: 사람이 Android Studio(SDK 37, JDK 17 JBR) 설치, 기기 USB 디버깅** | NFR-01 | 002 | `npx expo run:android --device`로 폰·태블릿 실행 (dev-report에 기기·OS 기록) |
+| TASK-002 | dev build 설정: expo 플러그인(speech-recognition, audio, sqlite, build-properties), 권한 문구 한국어(iOS 마이크·음성 인식), `orientation:default`, iOS `requireFullScreen:false`, 설치 하한 iOS 16.4(ADR-002), bundle id. r2: Android 권한·minSdk 항목 제외 | NFR-01, 02 | 001 | `cd app && npx expo prebuild --clean --platform ios` 성공, 생성된 Info.plist에 마이크·음성 인식 권한 키 존재 (수동 확인 기록) |
+| TASK-003 | iOS 실기기 빌드·설치 (Personal Team), 7일 재설치 절차를 `app/README.md`에 기록. **전제: 사람이 Xcode 26.4+·CocoaPods 설치, Apple 계정 로그인**. r2: 유일한 실기기 빌드 경로 | NFR-01 | 002 | `npx expo run:ios --device`로 iPhone·iPad에서 빈 홈 화면 실행 (dev-report에 기기·OS 기록) |
+| TASK-004 | **[범위 제외(ISS-001)]** — r2 사람 결정으로 Android 제외. 수행하지 않음, Android 재추가 시 되살림. 원래 내용: Android 실기기 빌드·설치. **전제: 사람이 Android Studio(SDK 37, JDK 17 JBR) 설치, 기기 USB 디버깅** | NFR-01 | 002 | `npx expo run:android --device`로 폰·태블릿 실행 (dev-report에 기기·OS 기록) |
 | TASK-005 | 테스트 인프라: jest-expo, RNTL, 네이티브 모듈 목(expo-speech, expo-speech-recognition, expo-sqlite는 in-memory 대체 또는 better-sqlite3 어댑터 `[가정]`), vitest pool workers | — | 001 | 각 목을 쓰는 샘플 테스트 1개씩 통과 (`cd app && npm test`, `cd proxy && npm test`) |
 | TASK-006 | 레슨 zod 스키마(§5.3) + `validate-content.ts`(검증 규칙 전부) + `BundledContentSource` | NFR-06, REQ-003 | 001 | 규칙별 실패 픽스처 테스트(최소 10개) 통과, `npm run validate:content` 동작 |
 | TASK-007 | INT-TRV-01 JSON 작성 (PRD §5 원문 그대로, 6줄 대화·8문장·시나리오·C1~C4·aiRules) | REQ-003, 005, 006, 008 | 006 | `npm run validate:content` 통과, 원문 대조 테스트(문장 수·openingLine 일치) |
@@ -589,7 +594,7 @@ eng-practice/
 | TASK-018 | `ConversationRepo`(conversation/utterance/feedback/correction), `ReviewRepo`(생성·dedupe·오늘 카드·삭제·SRS 적용), `wipeAll()` | REQ-008, 012, 013, 014, 017, NFR-05 | 016, 013 | 테스트: 같은 문장 2회 생성 시 1장, 오늘 카드 질의, wipe 후 모든 테이블 0행·새 user_id |
 | TASK-019 | zustand 스토어: `lessonSession`(단계, 따라 하기 결과, 녹음 경로), `conversationSession`(턴, 상태 머신 idle/listening/sending/speaking/error/ended) | REQ-004, 006, 008 | 001 | 상태 전이 테스트(허용 전이만, error→retry 시 자막 보존) 통과 |
 | TASK-020 | `DeviceTts`(expo-speech): speak/stop/onDone, rate 매핑, `en-*` 음성 목록, 줄 단위 큐 재생 콜백 | REQ-005, 007, 016 | 005 | 목 기반 테스트(큐 순서, stop 시 콜백 중단, 음성 필터) 통과; 실기기 탭→재생 ≤1초 수동 기록 |
-| TASK-021 | `DeviceStt`(expo-speech-recognition): 권한 상태, capabilities(on-device, persist 지원), 5초 무음·60초 최대 타이머, 오류 매핑(PERMISSION_DENIED/NOT_SUPPORTED/NO_SPEECH/NETWORK/UNKNOWN) | REQ-006, 018, NFR-08 | 005 | 목 이벤트로 타이머·오류 매핑 테스트 통과; 실기기 4종 인식 1회 수동 기록 |
+| TASK-021 | `DeviceStt`(expo-speech-recognition): 권한 상태, capabilities(on-device, persist 지원), 5초 무음·60초 최대 타이머, 오류 매핑(PERMISSION_DENIED/NOT_SUPPORTED/NO_SPEECH/NETWORK/UNKNOWN) | REQ-006, 018, NFR-08 | 005 | 목 이벤트로 타이머·오류 매핑 테스트 통과; 실기기 2종(iPhone·iPad) 인식 1회 수동 기록 (r2) |
 | TASK-022 | `recordings.ts`: 녹음 파일 캐시 경로, 재생(expo-audio), 레슨 이탈·앱 시작 시 삭제 | REQ-006, 017, NFR-05 | 021 | 테스트: cleanup 호출 시 폴더 비움; 실기기 레슨 이탈 후 파일 0개 수동 확인 |
 | TASK-023 | 프록시 골격: 라우터, `AppTokenAuth`, `NoopUsageMeter`, zod strict 요청 검증, 크기 제한, 오류 형식, `/v1/health`, 무로그 | REQ-019, NFR-04, 05, 09 | 005 | vitest: 401·400(알 수 없는 필드·오디오 필드)·413·health, `console` 스파이로 본문 미출력 확인 |
 | TASK-024 | `LlmProvider`, `GeminiProvider`(REST, responseSchema, 타임아웃, 429 PerDay 구분, 5xx 매핑), `FakeProvider` | REQ-008, 019, NFR-03, 06 | 023 | fetchMock 테스트: 정상·429(분/일)·500·타임아웃·잘못된 JSON 각각 올바른 ProviderError; 실제 키로 `wrangler dev` 호출 1회 성공 기록 |
@@ -615,9 +620,30 @@ eng-practice/
 | TASK-044 | S12 진도(3×3 매트릭스, 연속일, 누적 시간, 최근 대화) + S13 대화 기록 상세 **[B2]** | REQ-015 | 017, 018, 031 | 컴포넌트 테스트: 완료 1건 후 해당 칸 1/1, 최근 대화 탭 → 자막·피드백 표시 |
 | TASK-045 | S14 설정: 레벨, 음성 목록·미리 듣기, 기본 속도, 자막, 한국어 설명, 입력 방식, 데이터 안내, 모두 삭제(2단계 확인 → S01) **[B2 일부]** (안 B면 레벨·데이터 안내·모두 삭제만 iter-01) | REQ-016, 017, 002 | 016, 018, 020, 031 | 컴포넌트 테스트: 각 설정 저장·재로드, 삭제 후 onboarding 리다이렉트 |
 | TASK-046 | 지연 계측(개발 빌드 전용): 턴별 `speechEnd→ttsStart` ms를 메모리에 기록, 개발 메뉴에서 중간값·90% 표시(저장·전송 안 함) | NFR-03 | 038 | 단위 테스트(중간값·p90 계산); 실기기 10턴 측정값을 dev-report에 기록 |
-| TASK-047 | 실기기 통합 점검: `tests/manual/device-checklist.md` 작성·수행 — 4종 설치·레슨 1개 완료, 세로/가로·대화 중 회전, 비행기 모드 화면별, 번들 `AIza` grep 0건, 녹음 파일 0개, 요청 본문에 오디오 없음 | NFR-01, 02, 04, 05, 08, S1~S4 | 003, 004, 029, 034~045 | 체크리스트 전 항목 결과를 dev-report에 기록 (실패 항목은 ISS 후보로 명시) |
+| TASK-047 | 실기기 통합 점검: `tests/manual/device-checklist.md` 작성·수행 — iPhone·iPad 2종 설치·레슨 1개 완료(r2: Android 항목 제외), 세로/가로·대화 중 회전, 비행기 모드 화면별, 번들 `AIza` grep 0건, 녹음 파일 0개, 요청 본문에 오디오 없음 | NFR-01, 02, 04, 05, 08, S1~S4 | 003, 029, 034~045 (r2: 004 의존 제거) | 체크리스트 전 항목 결과를 dev-report에 기록 (실패 항목은 ISS 후보로 명시) |
 
-**TASK 수: 47개** (환경 준비는 사람 작업으로 §11 Q3).
+**TASK 수: 47개** — 수행 대상 46개 + 범위 제외 1개(TASK-004, ISS-001). 환경 준비는 사람 작업으로 §11 Q3.
+
+## 개정 이력
+
+| 개정 | 날짜 | 근거 | 바뀐 곳 | 요지 |
+|------|------|------|--------|------|
+| r1 | 2026-12-24 | 20-prd 승인본 | 전체 | 최초 작성 |
+| r2 | 2026-12-24 | 사람 결정, ISS-001, docs/project-brief.md §4·§8, 40-dev-report §4-1 | 머리말, §1(범위 밖), §1.1 | Android를 범위 밖으로 적음. 환경 표에서 Android Studio·SDK·adb·JDK 17 삭제. Expo의 Android 값은 참고로만 남김 |
+| r2 | 〃 | 〃 | ADR-001 | 맥락을 iPhone·iPad 2종으로 바꿈. 빌드 명령을 `run:ios`만 남김. `android.package`와 Android Studio 의존을 삭제. "Android 범위 밖, RN+Expo 구조 유지" 결과 추가 |
+| r2 | 〃 | 〃 | ADR-002 | 설치 하한 iOS 16.4, 기능 보장 iOS 17만 남김. Android 기기 내 인식 감지와 API ≥33 persist 분기를 설계 요구에서 뺌(코드 분기는 지우지 않아도 됨) |
+| r2 | 〃 | 〃 | ADR-005 | 원격 인식 고지를 Apple 음성 서버만으로 바꿈. 음성 어댑터는 플랫폼 중립으로 유지 |
+| r2 | 〃 | 〃 | ADR-009, §3, §4 공통 | 기기 표기를 iPhone/iPad로, 구성도의 Android·Google 삭제, 터치 영역 기준을 44pt로 |
+| r2 | 〃 | 〃 | §9, §10.1 | 키 grep 대상에서 `android` 번들 삭제, 실기기 명령에서 `expo run:android` 삭제 |
+| r2 | 〃 | 〃 | §10.2 NFR-01 | iPhone·iPad 2종으로 고침. TASK-004는 "범위 제외"로 남김. REQ·NFR 매핑은 유지 |
+| r2 | 〃 | 〃 | TASK-002 | Android RECORD_AUDIO·minSdk 24 삭제. 완료 기준을 `prebuild --platform ios` + Info.plist 권한 키로 |
+| r2 | 〃 | 〃 | TASK-003 | 유일한 실기기 빌드 경로라고 명시 |
+| r2 | 〃 | 〃 | **TASK-004** | **범위 제외(ISS-001)**. 삭제하지 않고 남김, Android 재추가 시 되살림 |
+| r2 | 〃 | 〃 | TASK-021 | 실기기 4종 → iPhone·iPad 2종 |
+| r2 | 〃 | 〃 | TASK-047 | 설치 4종 → 2종, Android 항목 제외, 의존에서 004 삭제 |
+| r2 | 〃 | 〃 | §11 Q2·Q3, [가정] 3·12 | Android OS 하한, Android Studio 준비, Android 13+ persist, JDK 17 가정 삭제 |
+
+r2에서 반영하지 않은 것: 40-dev-report §4의 2~11항(테스트 러너 패키지, 목 경로, SQLite 목, 마이그레이션 형식 등)은 Android와 관계없어 이번 개정 범위 밖이다. 별도로 반영하거나 ISS로 처리한다.
 
 ## 11. 열린 질문 / [가정]
 
@@ -625,14 +651,14 @@ eng-practice/
 | # | 항목 | architect 기본값·근거 |
 |---|------|---------------------|
 | Q1 | **안 A(19개 전부) vs 안 B(iter-01 핵심 14개 / iter-02 5개)** | TASK 47개 × 반나절 ≈ **개발 23.5일분**(테스트 작성 포함, 실기기 대기 제외) `[가정: 1 TASK = 0.5일]`. 안 B로 미루는 몫: [B2] 표시 TASK-013, 014, 043, 044 전부 + 035·042·045 일부 ≈ **5.5 TASK(약 2.8일, 12%)** — iter-01은 약 41.5 TASK(≈20.7일). 의존 때문에 018(ReviewRepo)·017(StudyRepo)는 안 B에서도 대부분 필요하다. **architect 의견: 절감 폭이 작고 S1~S4 검증에는 영향이 없으므로 안 A 유지를 권하되, 일정 위험의 주원인은 TASK 수보다 실기기 환경(Q3)이다.** 결정은 사람. |
-| Q2 | D4 기기 OS 버전 | `[가정]` 설치 하한 iOS 16.4 / Android 7, 기능 보장 iOS 17 / Android 12 (ADR-002). 실제 4종 OS 버전을 알려 주면 녹음 재생·기기 내 인식 지원 여부를 재확인 |
-| Q3 | 개발 환경 준비 (사람 작업, TASK-003·004·029 전제) | ① App Store에서 **Xcode 26.4 이상** 설치 + `sudo xcode-select -s /Applications/Xcode.app` + Apple 계정 로그인(Personal Team) ② **CocoaPods** 설치 ③ **Android Studio**(SDK Platform 37, Build-Tools, 내장 JDK 17) 설치, `ANDROID_HOME` 설정, 기기 USB 디버깅 ④ **Cloudflare 계정** + `npx wrangler login` ⑤ Gemini 키를 `wrangler secret put GEMINI_API_KEY`로 등록(키 파일은 저장소 밖 또는 gitignore 대상 이름) |
+| Q2 | D4 기기 OS 버전 | `[가정]` 설치 하한 iOS 16.4, 기능 보장 iOS 17 (ADR-002, r2). 실제 iPhone·iPad 2종의 OS 버전을 알려 주면 녹음 재생·기기 내 인식 지원 여부를 재확인 |
+| Q3 | 개발 환경 준비 (사람 작업, TASK-003·029 전제) | ① App Store에서 **Xcode 26.4 이상** 설치 + `sudo xcode-select -s /Applications/Xcode.app` + Apple 계정 로그인(Personal Team) ② **CocoaPods** 설치 ③ **Cloudflare 계정** + `npx wrangler login` ④ Gemini 키를 `wrangler secret put GEMINI_API_KEY`로 등록(키 파일은 저장소 밖 또는 gitignore 대상 이름). r2: Android Studio·SDK·JDK 17·adb·USB 디버깅 항목 삭제 |
 | Q4 | Gemini 모델 ID | `[가정]` 턴·힌트 = Flash-Lite 계열, 피드백 = Flash 계열 최신 무료 모델. 무료 등급에서 실제 사용 가능한 ID와 RPD는 AI Studio에서 확인(10-research §7 Q2) — developer가 `GET /v1beta/models` 결과로 확정 |
 
 **[가정] 목록 (기본값으로 진행)**
 1. bundle id `dev.personal.engpractice`.
 2. TTS rate 0.75 / 1.0 그대로 매핑(플랫폼 체감 차이는 실기기 후 상수 조정).
-3. 녹음 파일 저장(내 목소리 듣기)은 Android 13+·iOS에서만, 미지원 기기는 버튼 숨김.
+3. 녹음 파일 저장(내 목소리 듣기)은 iOS에서 지원한다고 보고, capabilities가 미지원이면 버튼을 숨긴다(r2: Android 13+ 조건 삭제).
 4. 축약형 동치표(isn't=is not 등)를 따라 하기 비교에 적용.
 5. 레슨 완료 = 피드백 화면 도달.
 6. SRS 30일 단계 성공 시 30일 유지.
@@ -641,7 +667,7 @@ eng-practice/
 9. 타임아웃: 프록시 turn·hint 8초 / feedback 15초, 앱 10초 / 18초.
 10. Gemini 429 일일/분당 구분 방식(TASK-024에서 실제 응답 확인).
 11. Cloudflare Workers Free 한도(일 10만 요청)와 결제 수단 미등록으로 과금 차단.
-12. JDK 17 필요(RN Android 빌드), Xcode 26.x가 이 Intel Mac(macOS 26.5.2)에서 동작.
+12. Xcode 26.x가 이 Intel Mac(macOS 26.5.2)에서 동작한다(r2: JDK 17 가정 삭제).
 13. `APP_TOKEN`은 비밀이 아닌 앱 식별 토큰으로 감수(개인용).
 14. 교정 카드 앞면 한국어 뜻은 LLM의 `meaningKo` 사용.
 15. 21-lessons.md에 없는 JSON 보조 필드(`goalStepsKo`, `checkForAi`, `aliases`)는 developer가 원문에서 분해, 해석 필요 시 dev-report에 기록.
