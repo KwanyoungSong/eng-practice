@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    { "id": "D1", "level": "BEG", "en": "I can ask and answer simple questions in areas of immediate need or on very familiar topics.", "ko": "급하게 필요한 일이나 아주 익숙한 주제에 대해 간단한 질문을 하고 대답할 수 있다." },
+    { "id": "D2", "level": "BEG", "en": "I can communicate in simple and routine tasks requiring a simple and direct exchange of information on familiar topics and activities.", "ko": "익숙한 주제·활동에 대해 간단하고 직접적인 정보를 주고받는 일상적인 일을 영어로 처리할 수 있다." },
+    { "id": "D3", "level": "INT", "en": "I can enter unprepared into conversation on topics that are familiar.", "ko": "익숙한 주제라면 준비 없이도 대화에 참여할 수 있다." },
+    { "id": "D4", "level": "INT", "en": "I can take an active part in discussion in familiar contexts, accounting for and sustaining my views.", "ko": "익숙한 상황의 토론에서 내 의견을 설명하고 유지하며 적극적으로 참여할 수 있다." },
+    { "id": "D5", "level": "ADV", "en": "I can express myself fluently and spontaneously without much obvious searching for expressions.", "ko": "표현을 찾느라 크게 머뭇거리지 않고 유창하고 즉흥적으로 말할 수 있다." },
+    { "id": "D6", "level": "ADV", "en": "I can use language flexibly and effectively for social and professional purposes.", "ko": "사교·업무 목적에 맞게 영어를 유연하고 효과적으로 쓸 수 있다." }
+  ]
+}

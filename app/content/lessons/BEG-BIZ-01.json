@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 1,
+  "id": "BEG-BIZ-01",
+  "level": "BEG",
+  "cefr": "A1–A2",
+  "situation": "BIZ",
+  "title": {
+    "ko": "첫 화상 미팅 인사·자기소개"
+  },
+  "sceneKo": "해외 협력사 담당자와 처음 하는 화상 미팅. 회의 시작 전 인사하고 이름·팀·하는 일을 짧게 소개한다",
+  "targetExpressions": [
+    {
+      "en": "Nice to meet you."
+    },
+    {
+      "en": "I'm Jihoon from the marketing team."
+    },
+    {
+      "en": "I work on our mobile app."
+    },
+    {
+      "en": "How's your day going?"
+    },
+    {
+      "en": "Thanks for joining today."
+    }
+  ],
+  "modelDialogue": [
+    {
+      "speaker": "Emma",
+      "role": "ai",
+      "en": "Hi! Can you hear me okay?",
+      "ko": "안녕하세요! 제 목소리 잘 들리세요?"
+    },
+    {
+      "speaker": "Jihoon",
+      "role": "user",
+      "en": "Yes, I can hear you. Hi, I'm Jihoon from the marketing team.",
+      "ko": "네, 잘 들려요. 안녕하세요, 마케팅팀 지훈이에요."
+    },
+    {
+      "speaker": "Emma",
+      "role": "ai",
+      "en": "Nice to meet you, Jihoon. I'm Emma. I'm the project manager.",
+      "ko": "반가워요, 지훈 씨. 저는 엠마예요. 프로젝트 매니저예요."
+    },
+    {
+      "speaker": "Jihoon",
+      "role": "user",
+      "en": "Nice to meet you, too. How's your day going?",
+      "ko": "저도 반가워요. 오늘 하루 어떠세요?"
+    },
+    {
+      "speaker": "Emma",
+      "role": "ai",
+      "en": "Pretty good, thanks. So, what do you do on your team?",
+      "ko": "꽤 좋아요, 고마워요. 그럼 팀에서 어떤 일을 하세요?"
+    },
+    {
+      "speaker": "Jihoon",
+      "role": "user",
+      "en": "I work on our mobile app. Thanks for joining today.",
+      "ko": "저희 모바일 앱 일을 해요. 오늘 참석해 주셔서 감사해요."
+    },
+    {
+      "speaker": "Emma",
+      "role": "ai",
+      "en": "Of course! Okay, let's get started.",
+      "ko": "당연하죠! 자, 시작할까요."
+    }
+  ],
+  "shadowing": [
+    {
+      "en": "Hi! Can you hear me okay?",
+      "ko": "안녕하세요! 제 목소리 잘 들리세요?",
+      "tipKo": "화상 미팅 첫마디. \"okay\"에서 끝을 올리기",
+      "aliases": {
+        "okay": [
+          "ok"
+        ]
+      }
+    },
+    {
+      "en": "Nice to meet you.",
+      "ko": "만나서 반가워요.",
+      "tipKo": "\"meet you\"를 붙여서 \"미츄\"처럼"
+    },
+    {
+      "en": "I'm Jihoon from the marketing team.",
+      "ko": "마케팅팀 지훈이에요.",
+      "tipKo": "이름 자리에 내 이름을 넣어도 돼요. \"from the\"는 약하게"
+    },
+    {
+      "en": "I work on our mobile app.",
+      "ko": "저희 모바일 앱 일을 해요.",
+      "tipKo": "\"work on ~\" = ~을 맡아서 일하다"
+    },
+    {
+      "en": "How's your day going?",
+      "ko": "오늘 하루 어떠세요?",
+      "tipKo": "인사 뒤에 자주 하는 질문. \"How's\"는 한 덩어리로"
+    },
+    {
+      "en": "Pretty good, thanks. How about you?",
+      "ko": "꽤 좋아요, 고마워요. 그쪽은요?",
+      "tipKo": "대답하고 \"How about you?\"로 되묻기"
+    },
+    {
+      "en": "Sorry, could you say that again?",
+      "ko": "죄송해요, 다시 말씀해 주시겠어요?",
+      "tipKo": "못 알아들었을 때 쓰는 말"
+    },
+    {
+      "en": "Thanks for joining today.",
+      "ko": "오늘 참석해 주셔서 감사해요.",
+      "tipKo": "\"for\" 뒤에는 -ing. 회의 시작 전 인사"
+    }
+  ],
+  "scenario": {
+    "aiRole": {
+      "name": "Emma",
+      "descriptionKo": "미국 협력사의 프로젝트 매니저 Emma (시애틀, 지금은 아침). 밝고 친절하며 천천히, 짧게 말한다. 첫 화상 미팅이 시작되기 전 2~3분 동안 인사와 자기소개를 나눈다. 자기 정보: Emma, project manager, 이 프로젝트를 맡은 지 2주"
+    },
+    "userGoalKo": "처음 만나는 협력사 담당자와 ① 인사하고 이름·팀을 소개하고 ② 내가 하는 일을 한 문장으로 말하고 ③ 상대에게 질문을 1개 이상 하고 ④ 참석해 줘서 고맙다고 말하며 회의를 시작하세요. [내 정보] 이름: Jihoon(내 이름을 써도 돼요) / 팀: 마케팅팀 / 하는 일: 모바일 앱",
+    "goalStepsKo": [
+      "인사하고 이름·팀을 소개하고",
+      "내가 하는 일을 한 문장으로 말하고",
+      "상대에게 질문을 1개 이상 하고",
+      "참석해 줘서 고맙다고 말하며 회의를 시작하세요."
+    ],
+    "setting": "video call",
+    "openingLine": "Hi! Can you hear me okay?",
+    "successCriteria": [
+      {
+        "id": "C1",
+        "descriptionKo": "인사 + 이름과 팀(또는 부서)을 말함",
+        "checkForAi": "인사 + 이름과 팀(또는 부서)을 말함 (\"I'm … from …\" / \"I'm on the … team\" / \"I'm in …\")",
+        "examples": [
+          "I'm … from …",
+          "I'm on the … team",
+          "I'm in …"
+        ]
+      },
+      {
+        "id": "C2",
+        "descriptionKo": "하는 일을 한 문장으로 말함",
+        "checkForAi": "하는 일을 한 문장으로 말함 (\"I work on…\" / \"I'm in charge of…\" / \"I make…\")",
+        "examples": [
+          "I work on…",
+          "I'm in charge of…",
+          "I make…"
+        ]
+      },
+      {
+        "id": "C3",
+        "descriptionKo": "상대에게 질문을 1개 이상 함",
+        "checkForAi": "상대에게 질문을 1개 이상 함 (\"How's your day going?\" / \"How about you?\" / \"What do you do?\")",
+        "examples": [
+          "How's your day going?",
+          "How about you?",
+          "What do you do?"
+        ]
+      },
+      {
+        "id": "C4",
+        "descriptionKo": "참석 감사 또는 시작 인사로 마무리",
+        "checkForAi": "참석 감사 또는 시작 인사로 마무리 (\"Thanks for joining\" / \"Thank you for your time\" / \"Let's get started\")",
+        "examples": [
+          "Thanks for joining",
+          "Thank you for your time",
+          "Let's get started"
+        ]
+      }
+    ],
+    "judgement": {
+      "successMin": 4,
+      "almostMin": 3
+    },
+    "maxTurns": 12,
+    "closingPrompt": "Okay, should we get started?",
+    "aiRules": [
+      "한 턴에 1~2문장, 질문 1개.",
+      "사용자가 이름만 말하면 \"Nice to meet you! What team are you on?\".",
+      "하는 일을 말하지 않으면 \"What do you do on your team?\" — 답이 없으면 선택지 \"Do you work on the app or the website?\".",
+      "사용자가 질문을 하지 않고 대화가 멈추면 장면 실마리 \"It's early morning here in Seattle.\" (안부 질문을 끌어냄).",
+      "사용자의 실제 이름·연락처는 묻지 않는다(이름은 [내 정보] 또는 사용자가 먼저 말한 것만 사용)",
+      "10턴이 되도록 C4가 없으면 AI가 \"Okay, should we get started?\"로 마무리를 유도"
+    ]
+  }
+}

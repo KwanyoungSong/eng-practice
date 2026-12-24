@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "lessons": [
+    "BEG-BIZ-01",
+    "BEG-DAY-01",
+    "BEG-TRV-01",
+    "INT-BIZ-01",
+    "INT-DAY-01",
+    "INT-TRV-01",
+    "ADV-BIZ-01",
+    "ADV-DAY-01",
+    "ADV-TRV-01"
+  ]
+}

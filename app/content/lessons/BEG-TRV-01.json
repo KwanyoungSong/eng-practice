@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "id": "BEG-TRV-01",
+  "level": "BEG",
+  "cefr": "A1–A2",
+  "situation": "TRV",
+  "title": {
+    "ko": "공항 체크인"
+  },
+  "sceneKo": "항공사 카운터에서 여권을 내고, 창가 좌석을 부탁하고, 짐을 부치고, 탑승구를 묻는다",
+  "targetExpressions": [
+    {
+      "en": "I'd like to check in, please."
+    },
+    {
+      "en": "Here's my passport."
+    },
+    {
+      "en": "Can I have a window seat?"
+    },
+    {
+      "en": "I have one bag to check."
+    },
+    {
+      "en": "Which gate is it?"
+    }
+  ],
+  "modelDialogue": [
+    {
+      "speaker": "Agent",
+      "role": "ai",
+      "en": "Good morning! Where are you flying today?",
+      "ko": "안녕하세요! 오늘 어디로 가세요?"
+    },
+    {
+      "speaker": "Passenger",
+      "role": "user",
+      "en": "Hi. I'm flying to Los Angeles. I'd like to check in, please.",
+      "ko": "안녕하세요. 로스앤젤레스에 가요. 체크인하려고요."
+    },
+    {
+      "speaker": "Agent",
+      "role": "ai",
+      "en": "Sure. Can I see your passport, please?",
+      "ko": "네. 여권 좀 보여 주시겠어요?"
+    },
+    {
+      "speaker": "Passenger",
+      "role": "user",
+      "en": "Here's my passport.",
+      "ko": "여기 여권이요."
+    },
+    {
+      "speaker": "Agent",
+      "role": "ai",
+      "en": "Thank you. Do you have any bags to check?",
+      "ko": "감사합니다. 부치실 짐 있으세요?"
+    },
+    {
+      "speaker": "Passenger",
+      "role": "user",
+      "en": "Yes, I have one bag to check. Can I have a window seat?",
+      "ko": "네, 부칠 가방이 하나 있어요. 창가 자리로 주실 수 있어요?"
+    },
+    {
+      "speaker": "Agent",
+      "role": "ai",
+      "en": "Let me see. Okay, you're in 24A. That's a window seat.",
+      "ko": "볼게요. 네, 24A예요. 창가 자리예요."
+    },
+    {
+      "speaker": "Passenger",
+      "role": "user",
+      "en": "Great, thank you. Which gate is it?",
+      "ko": "좋아요, 감사합니다. 탑승구가 어디예요?"
+    }
+  ],
+  "shadowing": [
+    {
+      "en": "Hi. I'd like to check in, please.",
+      "ko": "안녕하세요. 체크인하려고요.",
+      "tipKo": "\"I'd\"는 \"아이드\"로 짧게. \"check in\"은 한 덩어리"
+    },
+    {
+      "en": "I'm flying to Los Angeles.",
+      "ko": "로스앤젤레스에 가요.",
+      "tipKo": "도시 이름은 바꿔 말해도 돼요"
+    },
+    {
+      "en": "Here's my passport.",
+      "ko": "여기 여권이요.",
+      "tipKo": "물건을 건넬 때 \"Here's ~\""
+    },
+    {
+      "en": "I have one bag to check.",
+      "ko": "부칠 가방이 하나 있어요.",
+      "tipKo": "여기서 \"check\" = 짐을 부치다"
+    },
+    {
+      "en": "I'll take this small bag on the plane.",
+      "ko": "이 작은 가방은 비행기에 들고 탈게요.",
+      "tipKo": "기내에 들고 탈 짐 말하기"
+    },
+    {
+      "en": "Can I have a window seat?",
+      "ko": "창가 자리로 주실 수 있어요?",
+      "tipKo": "복도 자리는 \"an aisle seat\"(\"아일\")"
+    },
+    {
+      "en": "Which gate is it?",
+      "ko": "탑승구가 어디예요?",
+      "tipKo": "\"Which\"에 힘주기"
+    },
+    {
+      "en": "What time does boarding start?",
+      "ko": "탑승은 몇 시에 시작해요?",
+      "tipKo": "\"does\"는 약하게, \"boarding\"에 힘주기"
+    }
+  ],
+  "scenario": {
+    "aiRole": {
+      "name": "Lisa",
+      "descriptionKo": "항공사 체크인 카운터 직원 Lisa. 친절하고 또박또박 말한다. 사실: 로스앤젤레스행 2:30 p.m. 출발, 좌석 24A(창가)가 비어 있음, 탑승구 15번, 탑승 시작 1:50 p.m., 부치는 짐은 1개까지 무료. 질문 순서: 목적지 → 여권 → 부칠 짐 → 좌석 → 탑승권 건넴"
+    },
+    "userGoalKo": "공항 카운터에서 ① 체크인하겠다고 말하고 여권을 건네고 ② 부칠 짐이 몇 개인지 말하고 ③ 창가 자리를 부탁하고 ④ 탑승구(또는 탑승 시간)를 묻고 인사로 마무리하세요. [내 정보] 목적지: 로스앤젤레스 / 부칠 가방 1개",
+    "goalStepsKo": [
+      "체크인하겠다고 말하고 여권을 건네고",
+      "부칠 짐이 몇 개인지 말하고",
+      "창가 자리를 부탁하고",
+      "탑승구(또는 탑승 시간)를 묻고 인사로 마무리하세요."
+    ],
+    "setting": "in person at an airline check-in counter",
+    "openingLine": "Good morning! Where are you flying today?",
+    "successCriteria": [
+      {
+        "id": "C1",
+        "descriptionKo": "체크인 의사 또는 목적지를 말하고 여권을 건넴",
+        "checkForAi": "체크인 의사 또는 목적지를 말하고 여권을 건넴 (\"I'd like to check in\" / \"Here's my passport\" / \"Here you go\")",
+        "examples": [
+          "I'd like to check in",
+          "Here's my passport",
+          "Here you go"
+        ]
+      },
+      {
+        "id": "C2",
+        "descriptionKo": "부칠 짐 개수를 말함",
+        "checkForAi": "부칠 짐 개수를 말함 (\"I have one bag to check\" / \"One bag\")",
+        "examples": [
+          "I have one bag to check",
+          "One bag"
+        ]
+      },
+      {
+        "id": "C3",
+        "descriptionKo": "창가 자리를 요청",
+        "checkForAi": "창가 자리를 요청 (\"Can I have a window seat?\" 또는 AI가 \"Window or aisle?\"라고 물은 뒤 \"Window, please.\")",
+        "examples": [
+          "Can I have a window seat?",
+          "Window or aisle?",
+          "Window, please."
+        ]
+      },
+      {
+        "id": "C4",
+        "descriptionKo": "탑승구 또는 탑승 시간을 묻고 감사 인사",
+        "checkForAi": "탑승구 또는 탑승 시간을 묻고 감사 인사"
+      }
+    ],
+    "judgement": {
+      "successMin": 4,
+      "almostMin": 3
+    },
+    "maxTurns": 12,
+    "closingPrompt": "Is there anything else I can help you with?",
+    "aiRules": [
+      "한 턴 1~2문장, 문장당 12단어 이하, 질문 1개.",
+      "사용자가 좌석을 말하지 않으면 \"Window or aisle seat?\".",
+      "탑승권을 건넨 뒤 사용자가 질문하지 않으면 \"Here's your boarding pass. Any questions?\".",
+      "숫자는 천천히 한 번 더 말한다(\"Gate fifteen. One-five.\").",
+      "실제 여권 정보·이름은 묻지 않고 \"Thank you, Ms./Mr. …\" 대신 \"Thank you.\"만 쓴다"
+    ]
+  }
+}

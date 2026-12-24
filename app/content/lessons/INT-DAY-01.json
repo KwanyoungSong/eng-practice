@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "id": "INT-DAY-01",
+  "level": "INT",
+  "cefr": "B1–B2",
+  "situation": "DAY",
+  "title": {
+    "ko": "교환·환불하기"
+  },
+  "sceneKo": "옷가게에서 산 셔츠가 맞지 않아 영수증을 보여 주고 교환을 요청한다. 원하는 사이즈가 없어 환불로 바꾼다",
+  "targetExpressions": [
+    {
+      "en": "I'd like to return this."
+    },
+    {
+      "en": "It doesn't fit."
+    },
+    {
+      "en": "Can I exchange it for a different size?"
+    },
+    {
+      "en": "I have the receipt right here."
+    },
+    {
+      "en": "Could I just get a refund instead?"
+    }
+  ],
+  "modelDialogue": [
+    {
+      "speaker": "Clerk",
+      "role": "ai",
+      "en": "Hi there! What can I help you with today?",
+      "ko": "안녕하세요! 오늘 무엇을 도와드릴까요?"
+    },
+    {
+      "speaker": "Customer",
+      "role": "user",
+      "en": "Hi. I'd like to return this. I bought it last week, but it doesn't fit.",
+      "ko": "안녕하세요. 이거 반품하고 싶어요. 지난주에 샀는데 안 맞아서요."
+    },
+    {
+      "speaker": "Clerk",
+      "role": "ai",
+      "en": "Oh, sorry to hear that. Do you have the receipt?",
+      "ko": "아, 저런. 영수증 있으세요?"
+    },
+    {
+      "speaker": "Customer",
+      "role": "user",
+      "en": "Yes, I have the receipt right here. Can I exchange it for a different size?",
+      "ko": "네, 영수증 여기 있어요. 다른 사이즈로 교환할 수 있을까요?"
+    },
+    {
+      "speaker": "Clerk",
+      "role": "ai",
+      "en": "Let me check… I'm sorry, we don't have a large in this color right now. I can order one for you, but it'll take about a week.",
+      "ko": "확인해 볼게요… 죄송하지만 지금 이 색은 라지가 없어요. 주문해 드릴 수는 있는데 일주일쯤 걸려요."
+    },
+    {
+      "speaker": "Customer",
+      "role": "user",
+      "en": "Hmm, I'd rather not wait. Could I just get a refund instead?",
+      "ko": "음, 기다리고 싶지는 않아요. 그냥 환불받을 수 있을까요?"
+    },
+    {
+      "speaker": "Clerk",
+      "role": "ai",
+      "en": "Sure, no problem. I'll put it back on your card.",
+      "ko": "네, 그럼요. 카드로 환불해 드릴게요."
+    },
+    {
+      "speaker": "Customer",
+      "role": "user",
+      "en": "Great. Thanks for your help.",
+      "ko": "좋아요. 도와주셔서 감사해요."
+    }
+  ],
+  "shadowing": [
+    {
+      "en": "Hi, I'd like to return this shirt.",
+      "ko": "안녕하세요, 이 셔츠 반품하고 싶어요.",
+      "tipKo": "용건부터 — \"I'd like to ~\""
+    },
+    {
+      "en": "I bought it last week, but it doesn't fit.",
+      "ko": "지난주에 샀는데 안 맞아요.",
+      "tipKo": "사이즈가 안 맞을 땐 \"doesn't fit\""
+    },
+    {
+      "en": "It's a little too tight around the shoulders.",
+      "ko": "어깨 쪽이 좀 너무 껴요.",
+      "tipKo": "구체적인 이유. \"too tight\"에 강세"
+    },
+    {
+      "en": "I have the receipt right here.",
+      "ko": "영수증 여기 있어요.",
+      "tipKo": "\"right here\" — 바로 여기"
+    },
+    {
+      "en": "Can I exchange it for a different size?",
+      "ko": "다른 사이즈로 교환할 수 있을까요?",
+      "tipKo": "\"exchange A for B\""
+    },
+    {
+      "en": "Do you have this in a large?",
+      "ko": "이거 라지 있어요?",
+      "tipKo": "사이즈·색을 물을 때 \"in a large\", \"in blue\""
+    },
+    {
+      "en": "I'd rather not wait. Could I just get a refund instead?",
+      "ko": "기다리고 싶지는 않아요. 그냥 환불받을 수 있을까요?",
+      "tipKo": "\"I'd rather not ~\" 부드럽게 거절, \"instead\" 끝에"
+    },
+    {
+      "en": "Will the refund go back on my card?",
+      "ko": "환불은 카드로 들어오나요?",
+      "tipKo": "환불 방법 확인"
+    }
+  ],
+  "scenario": {
+    "aiRole": {
+      "name": "Rachel",
+      "descriptionKo": "의류 매장 고객 서비스 카운터 직원 Rachel. 친절하고 규정을 잘 안다. 사실: 셔츠(navy, medium, $39.99, 6일 전 구매), 반품 규정 = 영수증 있으면 30일 안에 교환·환불 가능, 카드 결제는 같은 카드로 환불(3~5 영업일). 장애물 1개: navy 라지 재고 없음 — 대안으로 ① 온라인 주문(약 1주) ② white 라지로 교환을 제안한다. 환불은 사용자가 요청하면 바로 해 준다"
+    },
+    "userGoalKo": "옷가게에서 ① 셔츠를 반품하려는 이유를 설명하고 ② 영수증이 있다고 말하고 ③ 다른 사이즈로 교환을 요청하고 ④ 원하는 사이즈가 없으면 환불을 요청해 마무리하세요. [내 정보] 지난주에 산 남색 셔츠, 미디엄, 카드 결제 — 라지가 필요해요",
+    "goalStepsKo": [
+      "셔츠를 반품하려는 이유를 설명하고",
+      "영수증이 있다고 말하고",
+      "다른 사이즈로 교환을 요청하고",
+      "원하는 사이즈가 없으면 환불을 요청해 마무리하세요."
+    ],
+    "setting": "in person at a store's customer service counter",
+    "openingLine": "Hi there! What can I help you with today?",
+    "successCriteria": [
+      {
+        "id": "C1",
+        "descriptionKo": "반품·교환 의사 + 구체적인 이유",
+        "checkForAi": "반품·교환 의사 + 구체적인 이유 (\"It doesn't fit\" / \"It's too small\" / \"too tight\")",
+        "examples": [
+          "It doesn't fit",
+          "It's too small",
+          "too tight"
+        ]
+      },
+      {
+        "id": "C2",
+        "descriptionKo": "영수증 언급",
+        "checkForAi": "영수증 언급 (AI가 물은 뒤 \"Yes, here it is.\"라고 답해도 인정)",
+        "examples": [
+          "Yes, here it is."
+        ]
+      },
+      {
+        "id": "C3",
+        "descriptionKo": "교환을 요청 형태로 말함",
+        "checkForAi": "교환을 요청 형태로 말함 (\"Can I exchange it for…?\" / \"Do you have this in…?\" / \"Could I get a large?\")",
+        "examples": [
+          "Can I exchange it for…?",
+          "Do you have this in…?",
+          "Could I get a large?"
+        ]
+      },
+      {
+        "id": "C4",
+        "descriptionKo": "재고 없음을 들은 뒤 환불을 요청 형태로 말하거나 대안 하나를 골라 조건을 확인하고 감사 인사",
+        "checkForAi": "재고 없음을 들은 뒤 환불을 요청 형태로 말하거나(\"Could I just get a refund instead?\") 대안 하나를 골라 조건을 확인하고 감사 인사",
+        "examples": [
+          "Could I just get a refund instead?"
+        ]
+      }
+    ],
+    "judgement": {
+      "successMin": 4,
+      "almostMin": 3
+    },
+    "maxTurns": 12,
+    "closingPrompt": "So, how would you like to handle this?",
+    "aiRules": [
+      "한 턴 2~3문장, 40단어 이하.",
+      "이유를 말하지 않으면 \"Was there something wrong with it?\".",
+      "사용자가 영수증을 먼저 말하지 않으면 AI가 묻는다.",
+      "교환 요청에는 재고 없음 + 대안 ① 을 먼저 말하고, 사용자가 망설이면 대안 ② 를 말한다. AI가 먼저 환불을 제안하지 않는다(원칙 3).",
+      "사용자가 대안을 수락하면 그대로 처리하고 마무리한다.",
+      "오류는 턴당 1개만 recast(\"So it doesn't fit? Let's see what we can do.\")",
+      "10턴이 되도록 C4가 없으면 AI가 \"So, how would you like to handle this?\"로 마무리를 유도"
+    ]
+  }
+}

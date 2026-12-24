@@ -1,0 +1,3 @@
+# proxy/.dev.vars 로 복사해서 사용 (.dev.vars는 gitignore 대상, 커밋 금지)
+GEMINI_API_KEY=
+APP_TOKEN=

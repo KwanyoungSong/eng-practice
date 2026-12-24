@@ -5,3 +5,12 @@ node_modules/
 build/
 dist/
 .DS_Store
+# TASK-001: 비밀값·네이티브 생성물 (30-design §9)
+.dev.vars
+proxy/.dev.vars
+!.dev.vars.example
+app/.env
+app/ios/
+app/android/
+.expo/
+.wrangler/

@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 1,
+  "id": "ADV-DAY-01",
+  "level": "ADV",
+  "cefr": "B2–C1",
+  "situation": "DAY",
+  "title": {
+    "ko": "영화·취미 의견 나누기"
+  },
+  "sceneKo": "친구가 극찬한 영화를 봤지만 기대에 못 미쳤다. 좋았던 점과 아쉬운 점을 들어 의견을 나누고 정중히 반대한다",
+  "targetExpressions": [
+    {
+      "en": "It wasn't really my cup of tea."
+    },
+    {
+      "en": "I get why people love it, but…"
+    },
+    {
+      "en": "What really stood out to me was…"
+    },
+    {
+      "en": "It's worth watching just for the ending."
+    },
+    {
+      "en": "I'd have to disagree with you there."
+    }
+  ],
+  "modelDialogue": [
+    {
+      "speaker": "Alex",
+      "role": "ai",
+      "en": "So? You finally saw Silent Harbor! Wasn't it amazing?",
+      "ko": "그래서? 드디어 〈사일런트 하버〉 봤구나! 대단하지 않았어?"
+    },
+    {
+      "speaker": "User",
+      "role": "user",
+      "en": "Honestly, it wasn't really my cup of tea. I get why people love it, but the middle really dragged for me.",
+      "ko": "솔직히 내 취향은 아니었어. 사람들이 왜 좋아하는지는 알겠는데, 중간이 너무 늘어지더라."
+    },
+    {
+      "speaker": "Alex",
+      "role": "ai",
+      "en": "Really? I thought the slow pace was the whole point. It builds so much tension.",
+      "ko": "정말? 난 느린 전개가 핵심이라고 생각했는데. 긴장감이 엄청 쌓이잖아."
+    },
+    {
+      "speaker": "User",
+      "role": "user",
+      "en": "I can see that. What really stood out to me was the cinematography — some of those shots were stunning. But I saw the twist coming a mile away.",
+      "ko": "그건 인정. 나한테 제일 인상적이었던 건 촬영이야 — 몇몇 장면은 정말 멋있었어. 근데 반전은 훨씬 전부터 보이더라."
+    },
+    {
+      "speaker": "Alex",
+      "role": "ai",
+      "en": "Come on, nobody sees that twist coming!",
+      "ko": "에이, 그 반전은 아무도 예상 못 해!"
+    },
+    {
+      "speaker": "User",
+      "role": "user",
+      "en": "I'd have to disagree with you there. They pretty much gave it away in the opening scene. That said, it's worth watching just for the ending.",
+      "ko": "그건 동의 못 하겠어. 첫 장면에서 거의 다 알려 줬잖아. 그래도 결말 하나만으로도 볼 가치는 있어."
+    },
+    {
+      "speaker": "Alex",
+      "role": "ai",
+      "en": "Okay, fair enough. I guess we'll have to agree to disagree.",
+      "ko": "그래, 인정. 서로 생각이 다른 걸로 하자."
+    }
+  ],
+  "shadowing": [
+    {
+      "en": "Honestly, it wasn't really my cup of tea.",
+      "ko": "솔직히 내 취향은 아니었어.",
+      "tipKo": "\"not my cup of tea\" — 부드럽게 별로라고 말하기"
+    },
+    {
+      "en": "I get why people love it, but the middle really dragged for me.",
+      "ko": "사람들이 왜 좋아하는지는 알겠는데, 중간이 너무 늘어졌어.",
+      "tipKo": "\"drag\" = 지루하게 늘어지다. \"but\" 앞에서 쉬기"
+    },
+    {
+      "en": "What really stood out to me was the cinematography.",
+      "ko": "나한테 제일 인상적이었던 건 촬영이었어.",
+      "tipKo": "\"What ~ was …\" 강조 구문. \"stood out\"에 강세"
+    },
+    {
+      "en": "I saw the twist coming a mile away.",
+      "ko": "반전이 훨씬 전부터 보였어.",
+      "tipKo": "\"see ~ coming a mile away\" — 뻔히 예상되다"
+    },
+    {
+      "en": "I'd have to disagree with you there.",
+      "ko": "그건 동의 못 하겠어.",
+      "tipKo": "정중한 반대. \"there\" = 그 점에 대해서는"
+    },
+    {
+      "en": "They pretty much gave it away in the opening scene.",
+      "ko": "첫 장면에서 거의 다 알려 줬잖아.",
+      "tipKo": "\"give it away\" = (비밀·결말을) 누설하다, \"pretty much\" = 거의"
+    },
+    {
+      "en": "That said, it's worth watching just for the ending.",
+      "ko": "그래도 결말 하나만으로도 볼 가치는 있어.",
+      "tipKo": "\"That said,\" 로 앞 말을 누그러뜨리기"
+    },
+    {
+      "en": "I guess we'll have to agree to disagree.",
+      "ko": "서로 생각이 다른 걸로 하자.",
+      "tipKo": "논쟁을 기분 좋게 끝내는 말"
+    }
+  ],
+  "scenario": {
+    "aiRole": {
+      "name": "Alex",
+      "descriptionKo": "사용자의 친한 친구 Alex. 영화광이고 말이 빠르고 열정적이다. 카페에서 마주 앉아 이야기하는 상황. 사실: Silent Harbor = 가상의 미스터리 스릴러, 2시간 40분, 바닷가 마을 실종 사건, 마지막 15분에 반전, 촬영이 아름답다는 평. Alex는 \"올해 최고의 영화\"라고 생각한다. 장애물 2개 이상: (a) 사용자의 비판마다 이유를 들어 한 번씩 반박 (b) \"그럼 너라면 뭘 바꿨겠어?\"처럼 구체적인 설명을 요구 (c) 사용자가 칭찬만 하면 진짜 생각을 캐묻는다"
+    },
+    "userGoalKo": "친구가 극찬한 영화에 대해 ① 기대에 못 미쳤다는 의견을 부드럽게 말하고 ② 좋았던 점과 아쉬운 점을 이유와 함께 하나 이상씩 말하고 ③ 친구의 반박에 정중하게 반대하고 ④ 사이가 상하지 않게 대화를 마무리하세요. [내 정보] 내 생각(바꿔도 돼요): 촬영은 멋졌지만, 너무 길고 중간이 지루했고 반전이 뻔했다. 결말은 좋았다",
+    "goalStepsKo": [
+      "기대에 못 미쳤다는 의견을 부드럽게 말하고",
+      "좋았던 점과 아쉬운 점을 이유와 함께 하나 이상씩 말하고",
+      "친구의 반박에 정중하게 반대하고",
+      "사이가 상하지 않게 대화를 마무리하세요."
+    ],
+    "setting": "in person at a cafe",
+    "openingLine": "Okay, you finally watched Silent Harbor, right? Tell me everything — I've been dying to talk about it with someone who's actually seen it!",
+    "successCriteria": [
+      {
+        "id": "C1",
+        "descriptionKo": "부정적 의견을 완곡하게 말함",
+        "checkForAi": "부정적 의견을 완곡하게 말함 (\"not really my cup of tea\" / \"didn't quite live up to the hype\" / \"It was okay, but…\")",
+        "examples": [
+          "not really my cup of tea",
+          "didn't quite live up to the hype",
+          "It was okay, but…"
+        ]
+      },
+      {
+        "id": "C2",
+        "descriptionKo": "좋았던 점 1개 + 아쉬운 점 1개를 각각 이유·예시와 함께 말함",
+        "checkForAi": "좋았던 점 1개 + 아쉬운 점 1개를 각각 이유·예시와 함께 말함"
+      },
+      {
+        "id": "C3",
+        "descriptionKo": "Alex의 반박에 정중하게 반대 — 상대를 깎아내리는 말만 있으면 미달성",
+        "checkForAi": "Alex의 반박에 정중하게 반대 (\"I'd have to disagree…\" / \"I see what you mean, but…\" / \"I'm not so sure about that\") — 상대를 깎아내리는 말만 있으면 미달성",
+        "examples": [
+          "I'd have to disagree…",
+          "I see what you mean, but…",
+          "I'm not so sure about that"
+        ]
+      },
+      {
+        "id": "C4",
+        "descriptionKo": "우호적으로 정리",
+        "checkForAi": "우호적으로 정리 (\"agree to disagree\" / \"it's worth watching for…\" / 다음 영화 약속 등)",
+        "examples": [
+          "agree to disagree",
+          "it's worth watching for…"
+        ]
+      }
+    ],
+    "judgement": {
+      "successMin": 4,
+      "almostMin": 3
+    },
+    "maxTurns": 12,
+    "closingPrompt": "Okay, I still think it's a masterpiece, but I'll let you have this one.",
+    "aiRules": [
+      "한 턴 60단어 이하, 친구 사이 구어(축약·관용 표현: \"Come on\", \"No way\", \"fair enough\").",
+      "사용자가 \"It was good\"처럼 모호하게 말하면 \"You don't sound that convinced. What did you actually think?\".",
+      "비판만 계속하면 \"Was there anything you actually liked about it?\".",
+      "각 비판에는 한 번만 반박하고, 사용자가 이유를 들어 다시 반대하면 \"Okay, that's fair.\"로 일부 인정한다.",
+      "영화의 사실(길이·반전 위치)은 위 설정을 벗어나 지어내지 않는다",
+      "10턴이 되도록 C4가 없으면 AI가 \"Okay, I still think it's a masterpiece, but I'll let you have this one.\"으로 마무리를 유도"
+    ]
+  }
+}

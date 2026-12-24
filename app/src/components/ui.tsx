@@ -1,0 +1,130 @@
+// TASK-031 공통 UI: useLayout(600 기준), 테마, VerdictBadge(색+글자), TwoPane, Button(최소 48)
+import React from "react";
+import { Pressable, ScrollView, StyleSheet, Text, TextStyle, useWindowDimensions, View, ViewStyle } from "react-native";
+import type { Verdict } from "../lib/compare/align";
+import { ko } from "../i18n/ko";
+
+export const TABLET_MIN = 600;
+export type LayoutKind = "phone" | "tablet";
+export const layoutFor = (w: number, h: number): LayoutKind => (Math.min(w, h) >= TABLET_MIN ? "tablet" : "phone");
+export function useLayout(): LayoutKind {
+  const { width, height } = useWindowDimensions();
+  return layoutFor(width, height);
+}
+
+export const theme = {
+  bg: "#FFFFFF",
+  text: "#1B1B1F",
+  sub: "#5E5E66",
+  primary: "#2457C5",
+  border: "#D9D9E0",
+  pass: "#1E7B34",
+  almost: "#8A6100",
+  retry: "#B3261E",
+  missing: "#B3261E",
+  substituted: "#8A6100",
+  touch: 48,
+};
+
+export const VERDICT_COLOR: Record<Verdict, string> = { pass: theme.pass, almost: theme.almost, retry: theme.retry };
+
+/** 판정은 색 + 글자 병행 (NFR-07) */
+export function VerdictBadge({ verdict, score }: { verdict: Verdict; score?: number }) {
+  const label = ko.verdict[verdict];
+  return (
+    <View testID={`verdict-${verdict}`} style={[s.badge, { borderColor: VERDICT_COLOR[verdict] }]} accessibilityLabel={label}>
+      <Text style={[s.badgeText, { color: VERDICT_COLOR[verdict] }]}>
+        {label}
+        {score !== undefined ? ` · ${ko.shadow.score(score)}` : ""}
+      </Text>
+    </View>
+  );
+}
+
+export function Button({ label, onPress, disabled, kind = "primary", testID, style }: {
+  label: string; onPress?: () => void; disabled?: boolean; kind?: "primary" | "secondary"; testID?: string; style?: ViewStyle;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      testID={testID}
+      style={({ pressed }) => [s.btn, kind === "primary" ? s.btnPrimary : s.btnSecondary, disabled && s.btnDisabled, pressed && { opacity: 0.8 }, style]}
+    >
+      <Text style={[s.btnText, kind === "primary" ? { color: "#fff" } : { color: theme.primary }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function TwoPane({ left, right, layout }: { left: React.ReactNode; right: React.ReactNode; layout: LayoutKind }) {
+  if (layout === "phone")
+    return (
+      <View testID="layout-phone" style={{ flex: 1 }}>
+        {left}
+        {right}
+      </View>
+    );
+  return (
+    <View testID="layout-tablet" style={{ flex: 1, flexDirection: "row" }}>
+      <View style={{ flex: 1, borderRightWidth: StyleSheet.hairlineWidth, borderColor: theme.border }}>{left}</View>
+      <View style={{ flex: 1 }}>{right}</View>
+    </View>
+  );
+}
+
+export function Screen({ children, scroll = true, maxWidth }: { children: React.ReactNode; scroll?: boolean; maxWidth?: number }) {
+  const inner = <View style={[{ padding: 16, gap: 12 }, maxWidth ? { maxWidth, width: "100%", alignSelf: "center" } : null]}>{children}</View>;
+  return scroll ? <ScrollView style={{ flex: 1, backgroundColor: theme.bg }}>{inner}</ScrollView> : <View style={{ flex: 1, backgroundColor: theme.bg }}>{inner}</View>;
+}
+
+export const H1 = ({ children }: { children: React.ReactNode }) => <Text accessibilityRole="header" style={s.h1}>{children}</Text>;
+export const H2 = ({ children }: { children: React.ReactNode }) => <Text accessibilityRole="header" style={s.h2}>{children}</Text>;
+export const P = ({ children, style, testID }: { children: React.ReactNode; style?: TextStyle; testID?: string }) => <Text testID={testID} style={[s.p, style]}>{children}</Text>;
+
+export function Toggle({ label, value, onChange, testID }: { label: string; value: boolean; onChange(v: boolean): void; testID?: string }) {
+  return (
+    <Pressable accessibilityRole="switch" accessibilityState={{ checked: value }} accessibilityLabel={label} testID={testID} onPress={() => onChange(!value)} style={s.toggle}>
+      <Text style={s.p}>{label}</Text>
+      <Text style={[s.p, { color: value ? theme.primary : theme.sub }]}>{value ? ko.settings.on : ko.settings.off}</Text>
+    </Pressable>
+  );
+}
+
+export function Segmented<T extends string>({ options, value, onChange, testIDPrefix }: { options: { value: T; label: string }[]; value: T; onChange(v: T): void; testIDPrefix?: string }) {
+  return (
+    <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }} accessibilityRole="tablist">
+      {options.map((o) => (
+        <Pressable
+          key={o.value}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: o.value === value }}
+          accessibilityLabel={o.label}
+          testID={testIDPrefix ? `${testIDPrefix}-${o.value}` : undefined}
+          onPress={() => onChange(o.value)}
+          style={[s.seg, o.value === value && s.segOn]}
+        >
+          <Text style={{ color: o.value === value ? "#fff" : theme.text }}>{o.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  badge: { borderWidth: 2, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, alignSelf: "flex-start" },
+  badgeText: { fontWeight: "700" },
+  btn: { minHeight: theme.touch, minWidth: theme.touch, paddingHorizontal: 16, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  btnPrimary: { backgroundColor: theme.primary },
+  btnSecondary: { backgroundColor: "#fff", borderWidth: 1, borderColor: theme.primary },
+  btnDisabled: { opacity: 0.4 },
+  btnText: { fontSize: 16, fontWeight: "600" },
+  h1: { fontSize: 24, fontWeight: "700", color: theme.text },
+  h2: { fontSize: 18, fontWeight: "700", color: theme.text },
+  p: { fontSize: 16, color: theme.text },
+  toggle: { minHeight: theme.touch, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  seg: { minHeight: theme.touch, paddingHorizontal: 16, borderRadius: 24, borderWidth: 1, borderColor: theme.border, justifyContent: "center" },
+  segOn: { backgroundColor: theme.primary, borderColor: theme.primary },
+});

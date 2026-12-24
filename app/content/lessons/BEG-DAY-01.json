@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "id": "BEG-DAY-01",
+  "level": "BEG",
+  "cefr": "A1–A2",
+  "situation": "DAY",
+  "title": {
+    "ko": "카페에서 주문하기"
+  },
+  "sceneKo": "카페 카운터에서 음료 크기·종류를 고르고, 매장/포장을 말하고, 카드로 계산한다",
+  "targetExpressions": [
+    {
+      "en": "Can I get a small latte, please?"
+    },
+    {
+      "en": "For here, please."
+    },
+    {
+      "en": "Can I pay by card?"
+    },
+    {
+      "en": "No sugar, please."
+    },
+    {
+      "en": "That's all, thanks."
+    }
+  ],
+  "modelDialogue": [
+    {
+      "speaker": "Barista",
+      "role": "ai",
+      "en": "Hi there! What can I get you?",
+      "ko": "안녕하세요! 뭐 드릴까요?"
+    },
+    {
+      "speaker": "Customer",
+      "role": "user",
+      "en": "Hi. Can I get a small latte, please?",
+      "ko": "안녕하세요. 작은 사이즈 라떼 주세요."
+    },
+    {
+      "speaker": "Barista",
+      "role": "ai",
+      "en": "Sure. Hot or iced?",
+      "ko": "네. 따뜻한 걸로요, 아이스로요?"
+    },
+    {
+      "speaker": "Customer",
+      "role": "user",
+      "en": "Hot. No sugar, please.",
+      "ko": "따뜻한 걸로요. 설탕은 빼 주세요."
+    },
+    {
+      "speaker": "Barista",
+      "role": "ai",
+      "en": "Got it. Anything else?",
+      "ko": "알겠습니다. 더 필요하신 건요?"
+    },
+    {
+      "speaker": "Customer",
+      "role": "user",
+      "en": "That's all, thanks. Can I pay by card?",
+      "ko": "그거면 돼요, 고마워요. 카드로 계산해도 되나요?"
+    },
+    {
+      "speaker": "Barista",
+      "role": "ai",
+      "en": "Of course. Is that for here or to go?",
+      "ko": "그럼요. 드시고 가세요, 가져가세요?"
+    },
+    {
+      "speaker": "Customer",
+      "role": "user",
+      "en": "For here, please.",
+      "ko": "먹고 갈게요."
+    }
+  ],
+  "shadowing": [
+    {
+      "en": "Hi. Can I get a small latte, please?",
+      "ko": "안녕하세요. 작은 사이즈 라떼 주세요.",
+      "tipKo": "주문할 때 가장 흔한 말. \"Can I get a\"를 이어서 \"캐나이 게러\""
+    },
+    {
+      "en": "Hot, please.",
+      "ko": "따뜻한 걸로 주세요.",
+      "tipKo": "\"Hot or iced?\"에 대한 대답"
+    },
+    {
+      "en": "No sugar, please.",
+      "ko": "설탕은 빼 주세요.",
+      "tipKo": "빼 달라고 할 때 \"No ~, please\""
+    },
+    {
+      "en": "Can I get a small latte and a muffin?",
+      "ko": "작은 라떼랑 머핀 하나 주세요.",
+      "tipKo": "두 개를 시킬 때 \"and\"로 잇기"
+    },
+    {
+      "en": "That's all, thanks.",
+      "ko": "그거면 돼요, 고마워요.",
+      "tipKo": "\"Anything else?\"에 대한 대답"
+    },
+    {
+      "en": "Can I pay by card?",
+      "ko": "카드로 계산해도 되나요?",
+      "tipKo": "\"by card\" — 카드로"
+    },
+    {
+      "en": "For here, please.",
+      "ko": "먹고 갈게요.",
+      "tipKo": "포장은 \"To go, please.\""
+    },
+    {
+      "en": "Sorry, how much was that?",
+      "ko": "죄송해요, 얼마라고 하셨죠?",
+      "tipKo": "금액을 못 들었을 때. \"how much\"에 힘주기"
+    }
+  ],
+  "scenario": {
+    "aiRole": {
+      "name": "Mia",
+      "descriptionKo": "동네 카페 바리스타 Mia. 친절하고 밝다. 메뉴: latte, americano, cappuccino, tea / 크기 small·medium·large / small latte $4.50, muffin $3.25. 카드·현금 모두 된다. 질문은 정해진 순서로 한 번에 하나씩 한다: 음료·크기 → hot/iced → sugar → anything else → for here/to go → 금액"
+    },
+    "userGoalKo": "카페에서 ① 작은 사이즈 라떼를 주문하고 ② 따뜻한 것/차가운 것, 설탕 여부를 대답하고 ③ 먹고 갈지 가져갈지 말하고 ④ 카드로 계산하고 인사로 마무리하세요",
+    "goalStepsKo": [
+      "작은 사이즈 라떼를 주문하고",
+      "따뜻한 것/차가운 것, 설탕 여부를 대답하고",
+      "먹고 갈지 가져갈지 말하고",
+      "카드로 계산하고 인사로 마무리하세요"
+    ],
+    "setting": "in person at a cafe counter",
+    "openingLine": "Hi there! What can I get you?",
+    "successCriteria": [
+      {
+        "id": "C1",
+        "descriptionKo": "음료와 크기를 요청 형태로 주문",
+        "checkForAi": "음료와 크기를 요청 형태로 주문 (\"Can I get…?\" / \"I'd like…\" / \"…, please\")",
+        "examples": [
+          "Can I get…?",
+          "I'd like…",
+          "…, please"
+        ]
+      },
+      {
+        "id": "C2",
+        "descriptionKo": "hot/iced와 설탕 질문에 둘 다 답함",
+        "checkForAi": "hot/iced와 설탕 질문에 둘 다 답함"
+      },
+      {
+        "id": "C3",
+        "descriptionKo": "매장/포장을 말함",
+        "checkForAi": "매장/포장을 말함 (\"For here\" / \"To go\")",
+        "examples": [
+          "For here",
+          "To go"
+        ]
+      },
+      {
+        "id": "C4",
+        "descriptionKo": "카드 결제를 말함 + 감사 인사",
+        "checkForAi": "카드 결제를 말함 (\"Can I pay by card?\" 또는 AI가 \"Cash or card?\"라고 물은 뒤 \"Card, please.\") + 감사 인사(\"Thanks\" / \"Thank you\")",
+        "examples": [
+          "Can I pay by card?",
+          "Cash or card?",
+          "Card, please.",
+          "Thanks",
+          "Thank you"
+        ]
+      }
+    ],
+    "judgement": {
+      "successMin": 4,
+      "almostMin": 3
+    },
+    "maxTurns": 12,
+    "closingPrompt": "Is there anything else I can get you?",
+    "aiRules": [
+      "한 턴 1~2문장, 문장당 12단어 이하, 질문 1개.",
+      "사용자가 크기를 말하지 않으면 \"Sure. Small, medium, or large?\".",
+      "사용자가 결제 방법을 말하지 않고 금액에서 멈추면 \"That's $4.50. Cash or card?\".",
+      "사용자가 다른 음료를 시키면 그 음료로 진행한다(C1 인정).",
+      "인식이 안 되면 \"Sorry, what was that?\"으로 1회 되묻고 쉬운 선택지(\"A latte?\")를 준다",
+      "대개 6~8턴에 끝난다"
+    ]
+  }
+}

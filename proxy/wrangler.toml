@@ -1,0 +1,18 @@
+name = "eng-tutor-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# NFR-05d: 서버는 대화 텍스트를 저장·로그하지 않는다
+[observability]
+enabled = false
+
+[vars]
+# [가정] 실제 무료 모델 ID는 사람이 `GET /v1beta/models`로 확인 후 교체 (30-design §11 Q4)
+GEMINI_MODEL_TURN = "gemini-flash-lite-latest"
+GEMINI_MODEL_FEEDBACK = "gemini-flash-latest"
+
+# 비밀값은 저장소에 두지 않는다:
+#   npx wrangler secret put GEMINI_API_KEY
+#   npx wrangler secret put APP_TOKEN
+# 로컬 개발은 proxy/.dev.vars (gitignore 대상, .dev.vars.example 참고)
