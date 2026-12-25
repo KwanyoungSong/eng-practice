@@ -6,12 +6,16 @@ author_agent: developer
 inputs: [iter-03/30-design, iter-02/30-design, iter-01/30-design (r2)]
 status: ready            # draft | ready | approved | rejected | blocked
 next_agent: tester
-issues_closed: [ISS-025, ISS-026, ISS-027, ISS-028, ISS-029, ISS-030, ISS-031, ISS-032, ISS-034, ISS-035, ISS-036, ISS-037, ISS-038]
-issues_opened: [ISS-039]
+issues_closed: [ISS-025, ISS-026, ISS-027, ISS-028, ISS-029, ISS-030, ISS-031, ISS-032, ISS-034, ISS-035, ISS-036, ISS-037, ISS-038, ISS-048, ISS-049]
+issues_opened: [ISS-039, ISS-050, ISS-051]
 updated: 2026-12-25
 ---
 
 # 40. 개발 보고서 (iter-03)
+
+> **추가 (2026-12-25, 판정 뒤 되돌림 수정)**: ISS-048(네이티브 iOS 빌드 실패)을 고쳤다. 내용과 최신 실행 결과는 **§7**에 있다. §1~§6은 첫 개발 때의 기록이며, "네이티브 빌드 미실행"과 테스트 건수는 §7이 최신이다.
+>
+> **추가 2 (2026-12-25)**: ISS-049(본문이 헤더에 가려짐)를 고쳤다. 내용과 최신 테스트 건수는 **§8**에 있다.
 
 요약: TASK 14개(069~082)를 **모두 완료**했다. 자동 테스트는 앱 472건, 프록시 134건이 통과했다. 시작할 때 실패하던 5건(TC-008-21, TC-011-21, TC-013-20, TC-014-20·21)도 통과한다.
 
@@ -102,3 +106,113 @@ $ cd proxy && npm run eval:live                                      키 없음 
 - [x] TASK별 상태와 사유
 - [x] 로컬 실행 방법
 - [x] frontmatter 완성, status: ready
+
+## 7. 되돌림 수정: ISS-048 네이티브 iOS 빌드 실패 (2026-12-25)
+결과: 저장소의 `app/`에서 iOS 시뮬레이터 빌드가 **성공**한다(Release·Debug). 범위는 ISS-048뿐이며 화면·로직 코드는 바꾸지 않았다. 되돌림 1회차다(docs/02 §3 상한 2회).
+
+### 7.1 원인과 수정
+- **원인:** `react-native-worklets`와 `react-native-reanimated`는 `expo-router`의 peer 의존성(`*`)이다. `package.json`에 없어서 npm이 최신 버전을 골랐다. 이 버전들은 Expo SDK 58 지정 버전보다 높다. worklets 0.15.0은 `WORKLETS_STABLE_API_TARGET` 정의를 요구하는데 `expo-modules-core` 58.2.4에는 그 정의가 없어 컴파일이 멈췄다.
+- **수정:** 두 라이브러리를 지정 버전으로 직접 선언했다. 이제 `expo install --check`의 검사 대상이다.
+
+| 파일 | 변경 |
+|------|------|
+| `app/package.json` | `react-native-worklets` `0.13.3`, `react-native-reanimated` `4.7.1` 추가 (범위 없이 고정) |
+| `app/package-lock.json` | worklets 0.15.0 → 0.13.3, reanimated 4.9.0 → 4.7.1과 그에 따른 의존성 표기 |
+| `app/tests/unit/native-versions.test.ts` (신규) | 두 라이브러리마다 2건: 선언 버전, 잠금·설치 버전이 `expo/bundledNativeModules.json`과 같은지 |
+
+설치는 `app/AGENTS.md`의 규칙대로 `npx @expo/agent-cli install react-native-worklets react-native-reanimated`로 했다. 이 도구가 `app/AGENTS.md`의 스킬 목록도 바꿔서 그 변경은 되돌렸다.
+
+### 7.2 실행 결과
+| 확인 | 결과 |
+|------|------|
+| `cd app && npm test` | **492/495 통과, 3건 실패** (exit 1). 수정 전 같은 환경에서 488/491, 같은 3건 실패 |
+| `cd proxy && npm test` | **144/146 통과, 2건 실패**. 프록시는 이번에 바꾸지 않음 |
+| `cd app && npm run typecheck` | exit 0 |
+| `cd app && npm run validate:content` | 통과 |
+| `cd app && npx expo install --check` | `Dependencies are up to date` (수정 전에도 같은 출력이라 이 결과만으로는 근거가 되지 않음) |
+| 새 테스트의 결함 검출 | 수정 전 `package.json`·잠금 파일로 되돌리면 4건 모두 실패, 수정 후 4건 통과 |
+| 빈 폴더에서 `npm ci` | 두 버전이 그대로 설치됨. 새 테스트 4건과 타입 검사 통과 |
+| `CI=1 npx expo prebuild --platform ios` (pod install 포함) | 성공. `RNWorklets (0.13.3)`, `RNReanimated (4.7.1)` |
+| 시뮬레이터 **Release** 빌드 | **BUILD SUCCEEDED**, `error:` 0건, 약 10분 |
+| 시뮬레이터 **Debug** 빌드 | **BUILD SUCCEEDED**, `error:` 0건 |
+| Release 앱 실행 (iPhone 17, iOS 26.5) | 설치·실행 성공, 첫 화면(S01) 표시, 25초 뒤에도 실행 중. 헤더 겹침(ISS-049)은 그대로 보임 |
+
+**실패 5건은 모두 기존 실패다.** 이번 변경 때문에 생긴 실패는 없다.
+- 앱 3건: TC-018-30 1건, TC-018-31 2건 → ISS-040 재현 테스트
+- 프록시 2건: TC-P-30 → ISS-041 재현 테스트
+
+### 7.3 실행 방법 (네이티브 빌드)
+```
+cd app && npm install
+CI=1 npx expo prebuild --platform ios
+cd ios && xcodebuild -workspace app.xcworkspace -scheme app -configuration Release \
+  -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.5' \
+  -derivedDataPath <임시 폴더> build
+```
+- 앱까지 바로 띄우려면 `cd app && npx expo run:ios` (이번에 이 명령 자체는 실행하지 않음).
+- **이미 `app/ios`가 있으면** 라이브러리 버전이 바뀌었으므로 prebuild(또는 `pod install`)를 다시 해야 한다. 이 Mac의 `app/ios`는 이미 갱신했다.
+
+### 7.4 확인하지 못한 것 / 새 이슈
+- **실기기 빌드·설치:** 서명 인증서가 아직 유효하지 않아 시도하지 않았다. 실기기용(arm64 기기 SDK) 빌드도 하지 않았다.
+- 첫 화면 이후의 화면은 시뮬레이터에서 조작하지 않았다.
+- `app/.env`가 없어 프록시 주소 없이 빌드했다. AI 대화는 확인하지 않았다.
+- **ISS-050 (신규, S4 제안):** 같은 이유로 `react-native-gesture-handler`도 3.5.2로 설치되어 SDK 지정 `~3.3.0`과 다르다. 빌드는 성공하고, 이번 범위가 아니어서 고치지 않았다.
+
+### 7.5 tester에게 전달
+- ISS-048 재검증: §7.3 명령으로 빌드하고, 전체 테스트의 실패가 위 5건뿐인지 확인해 달라.
+- 앱 코드(`app/src`)는 두 라이브러리를 직접 쓰지 않고 `expo-router`를 통해서만 들어온다. 화면 이동이 정상인지 시뮬레이터에서 볼 것을 권한다. jest는 네이티브 동작을 검사하지 못한다.
+
+## 8. 되돌림 수정: ISS-049 본문이 헤더에 가려짐 (2026-12-25)
+결과(되돌림 2회차, 상한 2회): 헤더가 있는 모든 화면에서 본문이 헤더 아래에서 시작한다. iPad 홈의 "진도"·"설정"도 세로·가로 모두 눌린다. iPhone 17·iPad Air 11 시뮬레이터(iOS 26.5)에서 확인했고, **실기기에서는 확인하지 않았다**. 범위는 ISS-049뿐이다.
+
+작업 중 사용자도 "아이폰 상단의 뒤로 버튼과 화면명이 버튼과 텍스트를 가린다"고 알려 왔다. 같은 증상으로 보고 뒤로 버튼이 있는 S05~S08을 함께 확인했다.
+
+### 8.1 원인과 수정
+- **원인:** `expo-router` 58은 iOS 26 이상(Liquid Glass)에서 `headerTransparent`의 기본값이 `true`다(`native-stack/types.d.ts`의 설명, `useHeaderConfigProps.js`의 `usesSystemBackground`). 투명 헤더에서는 본문이 화면 맨 위(y=0)부터 놓이는데, 앱에는 헤더 높이만큼 비우는 처리가 없었다. 헤더가 탭도 가로챘다. 50-test-report §9.4의 [가정](`Screen`에 여백 처리 없음)은 증상과 맞지만, 바뀐 기본값이 근본 원인이다.
+- **수정:** Stack 두 곳에 `headerTransparent: false`를 지정했다. 화면마다 여백을 넣는 방법보다 바꾸는 곳이 적고, `Screen`을 쓰지 않는 역할극(S08)과 태블릿 2칸 화면에도 똑같이 적용된다.
+
+| 파일 | 변경 |
+|------|------|
+| `app/src/app/_layout.tsx` | 루트 Stack `screenOptions`에 `headerTransparent: false` |
+| `app/src/app/lesson/[id]/_layout.tsx` | 레슨 Stack에 같은 설정 |
+| `app/tests/component/header-overlap.test.tsx` (신규) | Liquid Glass를 켠 상태로 라우트 15개 × 폰·태블릿 = 30건. 보이는 헤더가 모두 불투명인지 확인 |
+
+보이는 차이: 헤더가 흰 배경과 아래쪽 구분선이 있는 막대가 된다. 스크롤한 본문이 헤더 뒤로 비치지 않는다.
+
+### 8.2 실행 결과
+| 확인 | 결과 |
+|------|------|
+| 새 테스트 30건 | 수정 전 30건 모두 실패 → 수정 후 30건 통과 |
+| `cd app && npm test` | **522/525, 3건 실패** (늘어난 30건은 새 테스트) |
+| `cd proxy && npm test` | **144/146, 2건 실패** (프록시 변경 없음) |
+| 타입 검사(app, proxy), 콘텐츠 검증 | 모두 통과 |
+| 시뮬레이터 Release 빌드 (저장소의 `app/ios`, x86_64) | **BUILD SUCCEEDED**, `error:` 0건 |
+
+**새 실패는 없다.** 실패 5건은 모두 기존 재현 테스트다: TC-018-30 1건, TC-018-31 2건(ISS-040), TC-P-30 2건(ISS-041).
+
+**시뮬레이터 조작** (저장소 밖에 만든 XCUITest, 새 시뮬레이터에 새로 설치)
+
+| 확인 | iPhone 17 | iPad Air 11 (M4) |
+|------|-----------|------------------|
+| 라우트 15개 전부(S01~S14, S16) 세로·가로: 헤더 아래 끝보다 위에 있는 글자·버튼 | 0개 | 0개 |
+| 헤더 아래 끝 → 본문 시작(y, pt), 세로 | 116 → 132 (S08은 124) | 86 → 102 |
+| 〃 가로 | 78 → 94 (S08은 86) | 86 → 102 |
+| 홈 "진도"·"설정"을 위 20%·가운데 50%·아래 90%에서 탭, 세로·가로 (12회) | 12회 모두 열림 | 12회 모두 열림 |
+| 열린 화면에서 뒤로 → 홈 | 정상 | 정상 |
+
+- **수정 전 대조 (iPhone 17):** 같은 앱에 수정 전 JS만 넣어 같은 시험을 돌렸다. 확인한 S01·S03·S04가 세로·가로 모두 실패했다(본문 시작 y=16). 버튼은 세로에서 아래쪽 90% 지점만 반응했고, 가로에서는 6회 모두 반응이 없었다. 이 지점에서 원인이 확인되어 대조 시험은 중단했다. iPad의 수정 전 결과는 50-test-report §9.4에 있다.
+- **시험 스크립트 문제로 다시 실행한 것:** 첫 실행들은 시뮬레이터 첫 부팅 부하로 앱이 늦게 뜨거나, 스크립트가 마이크 권한 창을 처리하지 못해 중간에 실패했다. 대기 시간과 권한 창 처리를 고쳐 다시 실행한 결과가 위 표다. 앱 코드와 판정 기준은 바꾸지 않았다.
+- **화면:** `screens/ISS049-fixed-{S01,S04,S05,S07,S08}-iphone17-{portrait,landscape}.png`, `screens/ISS049-fixed-{S04,S07,S08,S14}-ipad-air11-{portrait,landscape}.png`
+
+### 8.3 확인하지 못한 것 / 새 이슈
+- **실기기:** 이번 수정본을 설치하지 않았다. 이미 설치된 앱에는 다시 빌드해 설치해야 반영된다.
+- iOS 26 미만은 시뮬레이터가 없어 확인하지 않았다. 이전 버전의 기본값은 원래 불투명이다.
+- S08·S09는 `app/.env`가 없어 대화 시작 전 화면과 오류 화면까지만, S10·S11·S13은 데이터가 없는 상태로 보았다. S08에서 키보드를 올린 배치도 보지 않았다.
+- **ISS-051 (신규, S3 제안):** iPhone을 가로로 돌리면 본문 왼쪽 일부가 Dynamic Island에 가린다(홈의 "초급", "비즈니스" 앞부분). 본문이 좌우 안전 영역을 쓰지 않기 때문이며, 헤더와 무관해 이번에 고치지 않았다. 화면: `screens/ISS051-S04-iphone17-landscape-island.png`
+
+### 8.4 설계 변경 제안
+- 설계에는 헤더의 투명 여부가 적혀 있지 않다. iter-02 설계 §4.4(헤더 제목과 뒤로 가기)에 "모든 Stack은 `headerTransparent: false`"를 추가할 것을 제안한다. 새 Stack을 만들 때 같은 문제가 다시 생기는 것을 막는다.
+
+### 8.5 tester에게 전달
+- §7.3 명령으로 빌드한 뒤 iPhone·iPad에서 겹침과 홈 "진도"·"설정" 탭을 다시 확인해 달라.
+- 전체 테스트의 실패가 위 5건뿐인지 확인해 달라.

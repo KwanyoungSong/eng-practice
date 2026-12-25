@@ -24,7 +24,8 @@ export default function LessonLayout() {
   const s = useServices();
   useEffect(() => () => void s.recordings.clear(), [s]);
   return (
-    <Stack screenOptions={{ headerLeft: () => <LessonBack /> }}>
+    // headerTransparent: 루트 Stack과 같은 이유로 불투명 고정 (ISS-049)
+    <Stack screenOptions={{ headerLeft: () => <LessonBack />, headerTransparent: false }}>
       <Stack.Screen name="index" options={{ title: ko.titles.lessonStart }} />
       <Stack.Screen name="listen" options={{ title: ko.titles.listen }} />
       <Stack.Screen name="shadow" options={{ title: ko.titles.shadow }} />

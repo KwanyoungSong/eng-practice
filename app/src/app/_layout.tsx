@@ -53,7 +53,8 @@ export default function RootLayout() {
   return (
     <ServicesProvider value={services}>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ headerBackTitle: ko.common.back }}>
+      {/* iOS 26 이상의 기본값은 투명 헤더라 본문이 헤더 뒤로 들어간다 → 불투명으로 고정 (ISS-049) */}
+      <Stack screenOptions={{ headerBackTitle: ko.common.back, headerTransparent: false }}>
         <Stack.Screen name="index" options={{ title: ko.titles.home, headerBackVisible: false, gestureEnabled: false }} />
         <Stack.Screen name="onboarding" options={{ title: ko.titles.onboarding, headerBackVisible: false }} />
         <Stack.Screen name="diagnosis" options={{ title: ko.titles.diagnosis }} />
