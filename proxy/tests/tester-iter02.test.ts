@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/router";
 import { FakeProvider } from "../src/providers/fake";
 import { isQuoteOf } from "../src/handlers/common";
-import { stripTrailingQuestion } from "../src/handlers/turn";
+import { removeQuestions } from "../src/handlers/turn";
 import { turnPhase } from "../src/prompts/phase";
 import { SCENE_START } from "../src/prompts/build";
 import { ENV, req } from "./fixtures";
@@ -89,11 +89,11 @@ describe("TC-P-23 질문 제거", () => {
   it.each([
     ["Goodbye, Dr. Lee. Shall we?", "Goodbye, Dr. Lee."],
     ["Take care! Okay?!", "Take care!"],
-    ["He said “ready?” Bye now.", "He said “ready?” Bye now."],
+    ["He said “ready?” Bye now.", "Bye now."],
     ["Bye. “Anything else?”", "Bye."],
-    ["See you at 3 p.m. Is that fine?", "See you at 3 p.m. Is that fine?"], // 약어로 끝나 한 문장으로 본다 (알려진 한계, 지우지 않는 쪽)
+    ["See you at 3 p.m. Is that fine?", "See you at 3 p.m."],
     ["No punctuation at all", "No punctuation at all"],
-  ])("%s", (input, out) => expect(stripTrailingQuestion(input)).toBe(out));
+  ])("%s", (input, out) => expect(removeQuestions(input)).toBe(out));
 });
 
 describe("TC-P-24 인용 검사 경계 (ISS-018)", () => {

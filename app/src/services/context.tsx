@@ -32,6 +32,8 @@ export interface AppServices {
   stt: SttEngine;
   api: Pick<TutorApiClient, "turn" | "hint" | "feedback">;
   isOnline(): Promise<boolean>;
+  /** 연결 상태가 바뀔 때마다 부른다. 돌려준 함수로 구독을 끊는다 */
+  onOnlineChange(cb: (online: boolean) => void): () => void;
   recordings: RecordingsService;
   entitlements: Entitlements;
   openSettings(): void;

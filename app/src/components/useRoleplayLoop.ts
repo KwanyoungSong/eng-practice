@@ -15,6 +15,7 @@ import { routeForStep } from "../lib/lessonFlow";
 import { turnLatency } from "../lib/latency";
 import type { Lesson, Level } from "../content/schema";
 import { checkMic, MicIssue } from "./MicPermissionModal";
+import { useOnline } from "./useOnline";
 
 /** thinkingMs: NFR-03 "생각 중" / editHoldMs: 고치기 창 [가정]. 테스트에서 바꿀 수 있는 객체 */
 export const ROLEPLAY_TIMING = { thinkingMs: 3000, editHoldMs: 1500 };
@@ -55,7 +56,7 @@ const st = useConversationSession.getState;
 
 export function useRoleplayLoop(lesson: Lesson | undefined, level: Level): RoleplayLoop {
   const s = useServices();
-  const [online, setOnline] = useState(true);
+  const online = useOnline();
   const [thinking, setThinking] = useState(false);
   const [emptyMsg, setEmptyMsg] = useState(false);
   const [sayThis, setSayThis] = useState<string | null>(null);
@@ -90,10 +91,7 @@ export function useRoleplayLoop(lesson: Lesson | undefined, level: Level): Rolep
 
   useEffect(() => {
     st().reset();
-    let alive = true;
-    s.isOnline().then((o) => alive && setOnline(o));
     return () => {
-      alive = false;
       invalidate();
       handle.current?.cancel();
       s.tts.stop();

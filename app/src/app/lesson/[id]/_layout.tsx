@@ -3,6 +3,7 @@ import React, { useEffect } from "react";
 import { Pressable, Text } from "react-native";
 import { Stack, useRouter } from "expo-router";
 import { useServices } from "../../../services/context";
+import { clearQuietly } from "../../../services/recordings";
 import { theme } from "../../../components/ui";
 import { ko } from "../../../i18n/ko";
 
@@ -22,7 +23,7 @@ const NO_BACK = { headerLeft: () => null, headerBackVisible: false, gestureEnabl
 
 export default function LessonLayout() {
   const s = useServices();
-  useEffect(() => () => void s.recordings.clear(), [s]);
+  useEffect(() => () => clearQuietly(() => s.recordings.clear()), [s]);
   return (
     // headerTransparent: 루트 Stack과 같은 이유로 불투명 고정 (ISS-049)
     <Stack screenOptions={{ headerLeft: () => <LessonBack />, headerTransparent: false }}>

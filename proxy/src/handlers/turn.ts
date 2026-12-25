@@ -10,33 +10,41 @@ import { HANGUL_RE, TIMEOUTS } from "./common";
 const TurnOut = z.object({ reply: z.string().min(1), shouldEnd: z.boolean(), clarification: z.boolean(), sayThis: z.string().nullable().optional() });
 export type TurnResponse = { reply: string; shouldEnd: boolean; clarification: boolean; sayThis: string | null };
 
-/** 약어 뒤 마침표는 문장 끝이 아니다 */
-const ABBREV_RE = /\b(?:Mr|Mrs|Ms|Dr|St|a\.m|p\.m)\.$/i;
+/** final 턴의 응답이 질문뿐일 때 대신 보내는 인사 (iter-04 ADR-028) */
+export const FINAL_GOODBYE = "Okay, thanks! Bye for now!";
 
-/** 닫는 따옴표·괄호를 빼고 물음표로 끝나는가 */
-export const endsWithQuestion = (s: string) => /\?[!?"'”’)]*$/.test(s.trim());
+export const hasQuestion = (s: string) => /[?？]/.test(s);
 
-/** 끝에서부터 물음표로 끝나는 문장을 지운다. 문장이 1개만 남으면 멈춘다 (대화를 끝내는 응답, iter-03 30-design §6) */
-export function stripTrailingQuestion(reply: string): string {
+/** 문장 끝 부호(+ 닫는 따옴표·괄호) 다음의 공백 */
+const SENTENCE_GAP_RE = /(?<=[.!?…？]["'”’)]*)\s+/;
+const TITLE_RE = /\b(?:Mr|Mrs|Ms|Dr|St)\.$/i;
+/** a.m. / p.m. / U.S. / J. */
+const INITIALS_RE = /(?<![A-Za-z])(?:[A-Za-z]\.)+$/;
+const QUESTION_START_RE =
+  /^["'“‘(]*(?:(?:who|what|when|where|why|which|whose|how|is|are|am|was|were|do|does|did|can|could|will|would|shall|should|may|might)(?:n['’]t)?\b|won['’]t\b|shan['’]t\b|have(?:n['’]t)?\s+(?:you|we|they|I)\b)/i;
+
+/** 잘린 두 조각이 사실은 한 문장인가 (iter-04 30-design §6 표) */
+const sameSentence = (cur: string, next: string) =>
+  TITLE_RE.test(cur) || (/[."'”’)]$/.test(cur) && /^[a-z0-9]/.test(next)) || (INITIALS_RE.test(cur) && QUESTION_START_RE.test(cur));
+
+/** 물음표가 든 문장을 모두 지운다. 남는 문장이 없으면 "" */
+export function removeQuestions(reply: string): string {
   const sentences: string[] = [];
-  let cur = "";
-  for (const part of reply.trim().split(/(?<=[.!?…]["'”’)]*)\s+/)) {
-    cur = cur ? `${cur} ${part}` : part;
-    if (ABBREV_RE.test(cur)) continue;
-    sentences.push(cur);
-    cur = "";
+  for (const part of reply.trim().split(SENTENCE_GAP_RE)) {
+    const cur = sentences[sentences.length - 1];
+    if (cur !== undefined && sameSentence(cur, part)) sentences[sentences.length - 1] = `${cur} ${part}`;
+    else sentences.push(part);
   }
-  if (cur) sentences.push(cur);
-  while (sentences.length > 1 && endsWithQuestion(sentences[sentences.length - 1])) sentences.pop();
-  return sentences.join(" ");
+  return sentences.filter((x) => !hasQuestion(x)).join(" ");
 }
 
-/** 대화를 끝내는 응답에는 질문이 없다 (iter-03 ADR-022). 12턴 전에 질문 한 문장뿐이면 끝내지 않는다 */
+/** 불변 조건: shouldEnd=true 로 나가는 reply 에는 물음표가 없다 (iter-04 ADR-028) */
 export function closeReply(reply: string, shouldEnd: boolean, final: boolean): { reply: string; shouldEnd: boolean } {
   if (!final && !shouldEnd) return { reply, shouldEnd: false };
-  const stripped = stripTrailingQuestion(reply);
-  if (!final && endsWithQuestion(stripped)) return { reply, shouldEnd: false };
-  return { reply: stripped, shouldEnd: true };
+  if (!hasQuestion(reply)) return { reply, shouldEnd: true };
+  const rest = removeQuestions(reply);
+  if (rest) return { reply: rest, shouldEnd: true };
+  return final ? { reply: FINAL_GOODBYE, shouldEnd: true } : { reply, shouldEnd: false };
 }
 
 export async function handleTurn(req: TurnRequest, provider: LlmProvider, model: string): Promise<TurnResponse> {

@@ -1,9 +1,9 @@
 // S08 AI 역할극 — 레이아웃과 표시 (턴 루프는 components/useRoleplayLoop)
+// 폰 가로 + 키보드: 자막과 입력 줄만 남기는 압축 배치 (iter-04 ADR-025)
 // 폰: 목표 / 자막(자동 스크롤) / 컨트롤 3단 고정. 태블릿: 왼쪽 자막 + 배너, 오른쪽 힌트·목표 + 하단 컨트롤 (iter-02 §4.1, iter-03 §4.4)
 // (REQ-008, 009, 010, 011, 018, 019, NFR-02, NFR-03, NFR-08)
 import React, { useEffect, useRef, useState } from "react";
-import { ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Keyboard, ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { ko } from "../i18n/ko";
 import { useServices } from "../services/context";
 import { useSettingsStore } from "../state/settingsStore";
@@ -12,12 +12,16 @@ import { MAX_USER_TEXT } from "../services/tutorApi";
 import { turnLatency } from "../lib/latency";
 import { basicTokens } from "../lib/compare/normalize";
 import type { Lesson } from "../content/schema";
-import { Button, H2, KeyboardSafe, P, Screen, theme, TwoPane, useLayout } from "../components/ui";
+import { Button, H2, KeyboardSafe, P, Screen, theme, TwoPane, useInsets, useLayout } from "../components/ui";
 import { MicPermissionModal } from "../components/MicPermissionModal";
 import { useLesson } from "../components/useLesson";
+import { useKeyboardVisible } from "../components/useKeyboardVisible";
 import { ROLEPLAY_TIMING, useRoleplayLoop } from "../components/useRoleplayLoop";
 
 export { ROLEPLAY_TIMING };
+
+/** 폰에서 키보드가 보이고 창 높이가 이보다 낮으면 압축 배치. 세로 폰(667pt 이상)은 해당하지 않는다 */
+export const COMPACT_MAX_HEIGHT = 480;
 
 /** 힌트 오프라인 대체: 아직 사용자가 쓰지 않은 목표 표현 2개 (REQ-011, 019) */
 export function unusedTargets(lesson: Lesson, lines: Line[]): { en: string; ko?: string }[] {
@@ -29,6 +33,10 @@ export function RoleplayScreen({ lessonId }: { lessonId: string }) {
   const s = useServices();
   const layout = useLayout();
   const { height } = useWindowDimensions();
+  const insets = useInsets();
+  const keyboard = useKeyboardVisible();
+  const low = layout === "phone" && height < COMPACT_MAX_HEIGHT;
+  const compact = low && keyboard;
   const lesson = useLesson(lessonId);
   const settings = useSettingsStore((x) => x.settings);
   const level = settings.level ?? lesson?.level ?? "INT";
@@ -73,7 +81,19 @@ export function RoleplayScreen({ lessonId }: { lessonId: string }) {
   useEffect(() => {
     followEnd.current = true; // 새 줄의 높이는 다음 레이아웃에서 정해진다 → onContentSizeChange 에서 한 번 더
     scroller.current?.scrollToEnd({ animated: true });
-  }, [conv.lines.length, thinking, emptyMsg, showTextSuggest, sayThis, conv.error, layout === "phone" && hints, layout === "phone" && hintLoading]);
+  }, [conv.lines.length, thinking, emptyMsg, showTextSuggest, sayThis, conv.error, layout === "phone" && hints, layout === "phone" && hintLoading, compact]);
+  // 키보드 애니메이션이 끝나야 자막 칸의 높이가 정해진다 → 낮은 폰 화면에서는 그때 한 번 더 맨 아래로
+  useEffect(() => {
+    if (!low) return;
+    const toEnd = () => scroller.current?.scrollToEnd({ animated: false });
+    const subs = [Keyboard.addListener("keyboardDidShow", toEnd), Keyboard.addListener("keyboardDidHide", toEnd)];
+    return () => subs.forEach((x) => x.remove());
+  }, [low]);
+  // 압축 배치에서 오류가 나면 키보드를 닫아 "다시 시도"가 보이게 한다
+  useEffect(() => {
+    if (compact && conv.status === "error") Keyboard.dismiss();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conv.status]);
   // 태블릿: 힌트는 오른쪽 칸 맨 위 → 나타나면 맨 위로 올린다
   const rightScroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
@@ -158,6 +178,8 @@ export function RoleplayScreen({ lessonId }: { lessonId: string }) {
     </>
   );
 
+  const sendButton = <Button testID="rp-send" label={ko.roleplay.send} disabled={busy || conv.status === "error" || loop.tooLong} onPress={loop.sendText} />;
+  const cancelButton = editing && <Button kind="secondary" testID="rp-edit-cancel" label={ko.common.cancel} onPress={loop.cancelEdit} />;
   const controls = !started ? (
     <View style={{ gap: 6 }}>
       <Button testID="rp-start" label={online ? ko.common.start : ko.roleplay.startNeedsNet} disabled={!online} onPress={loop.start} />
@@ -170,31 +192,45 @@ export function RoleplayScreen({ lessonId }: { lessonId: string }) {
       <Button kind="secondary" testID="rp-noturns-leave" label={ko.roleplay.noTurnsLeave} onPress={loop.leave} />
     </View>
   ) : (
-    <View style={{ gap: 8 }}>
-      {loop.canEdit && <Button kind="secondary" testID="rp-edit" label={ko.roleplay.edit} onPress={loop.edit} />}
+    // 배치가 바뀌어도 rp-input 을 다시 만들지 않는다 (포커스를 잃으면 키보드가 닫혀 배치가 되풀이해 바뀐다).
+    // 숨기는 형제는 {!compact && …} 로 자리를 남기고, 입력창은 늘 같은 부모의 첫 번째 자식이다.
+    <View style={{ gap: compact ? 4 : 8 }}>
+      {!compact && loop.canEdit && <Button kind="secondary" testID="rp-edit" label={ko.roleplay.edit} onPress={loop.edit} />}
       {(inputMode === "text" || editing) && (
-        <View style={{ gap: 6 }}>
-          <TextInput testID="rp-input" value={loop.draft} onChangeText={loop.setDraft} placeholder={ko.roleplay.placeholder} autoCapitalize="sentences" multiline={editing}
-            onFocus={() => layout === "phone" && setGoalOpen(false)}
-            style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, minHeight: 48, fontSize: 16, ...(editing ? { maxHeight: 120 } : {}) }} />
+        <View style={{ gap: compact ? 4 : 6 }}>
           {loop.tooLong && <P testID="rp-too-long" style={{ color: theme.retry }}>{ko.roleplay.tooLong(MAX_USER_TEXT, loop.draft.trim().length)}</P>}
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <Button testID="rp-send" label={ko.roleplay.send} disabled={busy || conv.status === "error" || loop.tooLong} onPress={loop.sendText} />
-            {editing && <Button kind="secondary" testID="rp-edit-cancel" label={ko.common.cancel} onPress={loop.cancelEdit} />}
+          <View style={compact ? { flexDirection: "row", alignItems: "center", gap: 8 } : { gap: 6 }}>
+            <TextInput testID="rp-input" value={loop.draft} onChangeText={loop.setDraft} placeholder={ko.roleplay.placeholder} autoCapitalize="sentences" multiline={editing}
+              onFocus={() => layout === "phone" && setGoalOpen(false)}
+              style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, minHeight: 48, fontSize: 16, ...(compact ? { flex: 1 } : {}), ...(editing ? { maxHeight: compact ? 64 : 120 } : {}) }} />
+            {compact ? (
+              <>
+                {sendButton}
+                {cancelButton}
+                <Button kind="secondary" testID="rp-kb-hide" label={ko.roleplay.hideKeyboard} onPress={() => Keyboard.dismiss()} />
+              </>
+            ) : (
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                {sendButton}
+                {cancelButton}
+              </View>
+            )}
           </View>
         </View>
       )}
-      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-        {inputMode === "voice" && !editing && (
-          <Button testID="rp-mic" label={listening ? ko.roleplay.speakDone : ko.roleplay.speak} disabled={!listening && (busy || conv.status === "error")}
-            onPress={listening ? loop.stopListening : loop.listen} />
-        )}
-        <Button kind="secondary" testID="rp-toggle-input" label={inputMode === "voice" ? ko.roleplay.keyboard : ko.roleplay.voice} disabled={listening}
-          onPress={() => setInputMode(inputMode === "voice" ? "text" : "voice")} />
-        <Button kind="secondary" testID="rp-hint" label={ko.roleplay.hint} onPress={hint} disabled={conv.status === "sending" || hintLoading} />
-        <Button kind="secondary" testID="rp-subs" label={aiSubs ? ko.roleplay.subtitlesHide : ko.roleplay.subtitlesShow} onPress={() => setAiSubs(!aiSubs)} />
-        <Button kind="secondary" testID="rp-end" label={ko.roleplay.end} onPress={() => loop.end("user_end")} />
-      </View>
+      {!compact && (
+        <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+          {inputMode === "voice" && !editing && (
+            <Button testID="rp-mic" label={listening ? ko.roleplay.speakDone : ko.roleplay.speak} disabled={!listening && (busy || conv.status === "error")}
+              onPress={listening ? loop.stopListening : loop.listen} />
+          )}
+          <Button kind="secondary" testID="rp-toggle-input" label={inputMode === "voice" ? ko.roleplay.keyboard : ko.roleplay.voice} disabled={listening}
+            onPress={() => setInputMode(inputMode === "voice" ? "text" : "voice")} />
+          <Button kind="secondary" testID="rp-hint" label={ko.roleplay.hint} onPress={hint} disabled={conv.status === "sending" || hintLoading} />
+          <Button kind="secondary" testID="rp-subs" label={aiSubs ? ko.roleplay.subtitlesHide : ko.roleplay.subtitlesShow} onPress={() => setAiSubs(!aiSubs)} />
+          <Button kind="secondary" testID="rp-end" label={ko.roleplay.end} onPress={() => loop.end("user_end")} />
+        </View>
+      )}
     </View>
   );
 
@@ -205,35 +241,38 @@ export function RoleplayScreen({ lessonId }: { lessonId: string }) {
       onTextFallback={() => { setInputMode("text"); loop.setMicIssue(null); }} />
   );
 
+  const side = (min: number) => ({ paddingLeft: Math.max(min, insets.left), paddingRight: Math.max(min, insets.right) });
   const transcript = (extra: React.ReactNode) => (
-    <ScrollView ref={scroller} testID="rp-transcript" style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 8 }} keyboardShouldPersistTaps="handled" onContentSizeChange={onContentSizeChange}>
+    <ScrollView ref={scroller} testID="rp-transcript" style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 16, ...side(16), gap: 8 }} keyboardShouldPersistTaps="handled" onContentSizeChange={onContentSizeChange}>
       {lines}
       {extra}
     </ScrollView>
   );
   const bottom = (
-    <SafeAreaView testID="rp-controls" edges={["bottom"]} style={{ maxHeight: "50%", borderTopWidth: 1, borderColor: theme.border }}>
-      <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 12, gap: 8 }} keyboardShouldPersistTaps="handled">
+    <View testID="rp-controls" style={{ maxHeight: compact ? "100%" : "50%", ...(compact ? { flexShrink: 1 } : {}), paddingBottom: keyboard ? 0 : insets.bottom, borderTopWidth: 1, borderColor: theme.border }}>
+      <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingVertical: compact ? 6 : 12, ...side(12), gap: 8 }} keyboardShouldPersistTaps="handled">
         {controls}
-        {devLine}
+        {!compact && devLine}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 
   if (layout === "phone")
     return (
       <KeyboardSafe>
-        <View style={{ paddingHorizontal: 16, paddingVertical: 8, gap: 4 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-            <Button kind="secondary" testID="rp-goal-toggle" label={`${ko.roleplay.goal} ${goalOpen ? "▲" : "▼"}`} onPress={() => setGoalOpen(!goalOpen)} />
-            {turn}
+        {!compact && (
+          <View style={{ ...side(16), paddingVertical: 8, gap: 4 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <Button kind="secondary" testID="rp-goal-toggle" label={`${ko.roleplay.goal} ${goalOpen ? "▲" : "▼"}`} onPress={() => setGoalOpen(!goalOpen)} />
+              {turn}
+            </View>
+            {goalOpen && (
+              <ScrollView style={{ flexGrow: 0, maxHeight: height * 0.3 }} keyboardShouldPersistTaps="handled">
+                <P testID="rp-goal">{sc.userGoalKo}</P>
+              </ScrollView>
+            )}
           </View>
-          {goalOpen && (
-            <ScrollView style={{ flexGrow: 0, maxHeight: height * 0.3 }} keyboardShouldPersistTaps="handled">
-              <P testID="rp-goal">{sc.userGoalKo}</P>
-            </ScrollView>
-          )}
-        </View>
+        )}
         {transcript(<>{banners}{hintPanel}</>)}
         {bottom}
         {modal}
@@ -241,7 +280,7 @@ export function RoleplayScreen({ lessonId }: { lessonId: string }) {
     );
   const right = (
     <View style={{ flex: 1 }}>
-      <ScrollView ref={rightScroller} testID="rp-side" style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={rightScroller} testID="rp-side" style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 16, ...side(16), gap: 12 }} keyboardShouldPersistTaps="handled">
         {hintPanel}
         <H2>{ko.roleplay.goal}</H2>
         {sc.goalStepsKo.map((g, i) => <P key={i}>{`${i + 1}. ${g}`}</P>)}

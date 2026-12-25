@@ -60,7 +60,6 @@ export function ReviewScreen({ from, lessonId }: { from?: string; lessonId?: str
     );
   const card = cards[idx];
   const speak = () => {
-    if (!mic.micOk) return mic.setIssue(mic.issue);
     stopPlayback(); // 정답 음성이 내 발화로 채점되지 않게 (iter-03 §8.2)
     setListening(true);
     setAgain(false);
@@ -76,13 +75,14 @@ export function ReviewScreen({ from, lessonId }: { from?: string; lessonId?: str
       },
       onError: (code) => {
         setListening(false);
-        if (code === "PERMISSION_DENIED" || code === "NOT_SUPPORTED") mic.setIssue(code);
-        else if (code === "NETWORK") mic.setIssue("OFFLINE_REMOTE");
+        if (code === "PERMISSION_DENIED" || code === "NOT_SUPPORTED") mic.report(code);
+        else if (code === "NETWORK") mic.report("OFFLINE_REMOTE");
         else setAgain(true);
       },
     }, { endSilenceMs: VOICE_END_SILENCE_MS });
   };
   const next = () => {
+    mic.cancel();
     stopPlayback();
     setRes(null);
     if (idx + 1 < cards.length) setIdx(idx + 1);
@@ -95,7 +95,7 @@ export function ReviewScreen({ from, lessonId }: { from?: string; lessonId?: str
       <P testID="review-front" style={{ fontSize: 20, fontWeight: "700" }}>{card.frontKo}</P>
       <P style={{ color: theme.sub }}>{card.contextKo}</P>
       <Button kind="secondary" testID="review-listen" label={ko.review.listen} disabled={listening} onPress={() => s.tts.speak(card.backEn, { rate: settings.ttsRate, voiceId: settings.ttsVoiceId, onDone: () => {} })} />
-      {!res && <Button testID="review-speak" label={listening ? ko.roleplay.listening : ko.review.speak} disabled={listening} onPress={speak} />}
+      {!res && <Button testID="review-speak" label={mic.state === "checking" ? ko.mic.checking : listening ? ko.roleplay.listening : ko.review.speak} disabled={listening || mic.state === "checking"} onPress={() => mic.run(speak)} />}
       {again && <P testID="review-empty" style={{ color: theme.retry }}>{ko.review.sayAgain}</P>}
       {res && (
         <View testID="review-result" style={{ gap: 6 }}>
@@ -106,7 +106,7 @@ export function ReviewScreen({ from, lessonId }: { from?: string; lessonId?: str
           <Button testID="review-next" label={idx + 1 < cards.length ? ko.review.next : ko.review.finish} onPress={next} />
         </View>
       )}
-      <MicPermissionModal issue={mic.checked ? mic.issue : null} onClose={() => mic.setIssue(null)} onOpenSettings={s.openSettings} />
+      <MicPermissionModal issue={mic.issue} onClose={mic.close} onOpenSettings={s.openSettings} />
     </Screen>
   );
   if (layout === "phone") return main;

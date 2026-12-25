@@ -132,9 +132,15 @@ describe("wildcards", () => {
   });
   it("50단어 문장 50ms 미만", () => {
     const long = Array.from({ length: 50 }, (_, i) => `w${i}`).join(" ");
-    const t0 = performance.now();
-    expect(compareSentence(long, long.replace("w10 ", "x y "), undefined, ["w10", "w30"]).score).toBe(100);
-    expect(performance.now() - t0).toBeLessThan(50);
+    const run = () => compareSentence(long, long.replace("w10 ", "x y "), undefined, ["w10", "w30"]).score;
+    expect(run()).toBe(100);
+    // 한 번 잰 값은 다른 작업의 부하에 흔들리므로 중간값으로 본다 (ISS-039)
+    const ms = Array.from({ length: 7 }, () => {
+      const t0 = performance.now();
+      run();
+      return performance.now() - t0;
+    }).sort((a, b) => a - b);
+    expect(ms[3]).toBeLessThan(50);
   });
   it("compareHintsFor: 따라 하기 문장이면 그 문장 힌트, 아니면 aliases 합집합", async () => {
     const src = new BundledContentSource();

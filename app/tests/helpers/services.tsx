@@ -59,16 +59,20 @@ export async function makeServices(over: Partial<AppServices> = {}) {
   const tts = new FakeTts();
   const stt = new FakeStt();
   const api = { turn: jest.fn(), hint: jest.fn(), feedback: jest.fn() };
+  const onlineCbs = new Set<(o: boolean) => void>();
+  /** 연결 변화 알림을 보낸다 / 구독 중인 수 */
+  const net = { emit: (o: boolean) => onlineCbs.forEach((cb) => cb(o)), listeners: () => onlineCbs.size };
   const recordings = { dirUri: () => "file:///cache/recordings", clear: jest.fn(() => 0), play: jest.fn(), stop: jest.fn() };
   const s: AppServices = {
     db, repos, setRepos: (r) => { s.repos = r; },
     content: new BundledContentSource(), diagnosis: loadDiagnosis(), routine: loadRoutine(),
     tts, stt, api: api as any, isOnline: async () => true, recordings,
+    onOnlineChange: (cb) => { onlineCbs.add(cb); return () => void onlineCbs.delete(cb); },
     entitlements: { tier: () => "free", canUse: () => true }, openSettings: jest.fn(),
     nav, today: () => "2026-12-24", now: () => Date.now(),
     ...over,
   };
-  return { s, nav, tts, stt, api, recordings, repos: () => s.repos, db };
+  return { s, nav, tts, stt, api, recordings, net, repos: () => s.repos, db };
 }
 
 export function resetStores() {

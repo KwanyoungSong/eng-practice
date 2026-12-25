@@ -1,11 +1,11 @@
 // 실시간 프롬프트 점검 (수동 전용, CI 아님) — 30-design §7, TASK-029
 // 사용: proxy/.dev.vars 에 GEMINI_API_KEY 를 넣고 `npm run eval:live`
-// 실제 Gemini 를 부르므로 무료 한도를 소모한다(대화 8개 + 피드백 1개 = 요청 9회, 한글 재시도가 생기면 더).
+// 실제 Gemini 를 부르므로 무료 한도를 소모한다(대화 9개 + 피드백 1개 = 요청 10회, 한글 재시도가 생기면 더).
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { GeminiProvider } from "../src/providers/gemini";
 import type { GenerateRequest, LlmProvider } from "../src/providers/llm";
-import { endsWithQuestion, handleTurn, TurnResponse } from "../src/handlers/turn";
+import { handleTurn, hasQuestion, TurnResponse } from "../src/handlers/turn";
 import { handleFeedback } from "../src/handlers/feedback";
 import { normQuote } from "../src/handlers/common";
 import { History, Level, MAX_TURNS, Scenario } from "../src/validate";
@@ -27,7 +27,7 @@ function toml(key: string): string {
 const lesson = (id: string) => {
   const l = JSON.parse(fs.readFileSync(path.resolve(__dirname, `../../app/content/lessons/${id}.json`), "utf8"));
   const { goalStepsKo: _g, ...scenario } = l.scenario;
-  return { scenario: scenario as Scenario, level: l.level as Level, targetExpressions: l.targetExpressions as { en: string; ko: string }[] };
+  return { scenario: scenario as Scenario, level: l.level as Level, targetExpressions: l.targetExpressions as { en: string; ko: string }[], modelDialogue: l.modelDialogue as { speaker: string; en: string }[] };
 };
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 const LIMIT: Record<Level, number> = { BEG: 24, INT: 40, ADV: 60 };
@@ -47,7 +47,14 @@ function historyOf(opening: string, n: number): History {
   return h.slice(0, 1 + n * 2);
 }
 
-interface Case { name: string; id: string; user: string; expectAny?: string[]; expectClarification?: boolean; turnIndex?: number; /** 끝내는 응답의 모델 원본에 질문이 없는지 본다 (ISS-034) */ rawEnding?: boolean; check?: (r: TurnResponse, s: Scenario) => [string, boolean][] }
+/** 모범 대화 앞부분을 이력으로: 시작 대사 + n턴, 마지막 줄은 ai (모자라면 ai 줄로 끝나는 데까지) */
+function dialogueHistory(lines: { speaker: string; en: string }[], n: number): History {
+  const h: History = lines.slice(0, 1 + n * 2).map((l) => ({ speaker: l.speaker === "You" ? "user" : "ai", text: l.en }));
+  while (h.length && h[h.length - 1].speaker !== "ai") h.pop();
+  return h;
+}
+
+interface Case { name: string; id: string; user: string; expectAny?: string[]; expectClarification?: boolean; turnIndex?: number; /** 끝내는 응답의 모델 원본에 질문이 없는지 본다 (ISS-034) */ rawEnding?: boolean; /** 이력을 호텔 대화 대신 이 레슨의 모범 대화로 만든다 */ ownDialogue?: boolean; check?: (r: TurnResponse, s: Scenario) => [string, boolean][] }
 const CASES: Case[] = [
   { name: "recast: want change room", id: "INT-TRV-01", user: "Hi, I'm in room 512. I want change room.", expectAny: ["change rooms", "switch rooms", "move to another room", "different room"] },
   { name: "recast: AC not work", id: "INT-TRV-01", user: "Air conditioner is not work.", expectAny: ["isn't working", "not working", "doesn't work"] },
@@ -60,11 +67,15 @@ const CASES: Case[] = [
   },
   {
     name: "turn 12 → goodbye without a question (ISS-008)", id: "INT-TRV-01", user: "No, that's all. Thank you.", turnIndex: 12, rawEnding: true,
-    check: (r) => [["no trailing question", !/\?\W*$/.test(r.reply)], ["shouldEnd", r.shouldEnd]],
+    check: (r) => [["no question", !hasQuestion(r.reply)], ["shouldEnd", r.shouldEnd]],
   },
   {
     name: "turn 4 → early goodbye without a question (ISS-034)", id: "INT-TRV-01", turnIndex: 4, rawEnding: true,
     user: "That's fine, I'll take the smaller room. Thank you so much for your help. Good night.",
+  },
+  {
+    name: "beginner turn 5 → early goodbye without a question (ISS-041)", id: "BEG-TRV-01", turnIndex: 5, rawEnding: true, ownDialogue: true,
+    user: "No questions. Thank you. Goodbye!",
   },
 ];
 
@@ -92,11 +103,12 @@ async function main() {
   const model = vars.GEMINI_MODEL_TURN || toml("GEMINI_MODEL_TURN");
   let fail = 0;
   for (const c of CASES) {
-    const { scenario, level } = lesson(c.id);
+    const { scenario, level, modelDialogue } = lesson(c.id);
     const turnIndex = c.turnIndex ?? 1;
+    const history = c.ownDialogue ? dialogueHistory(modelDialogue, turnIndex - 1) : historyOf(scenario.openingLine, turnIndex - 1);
     const t0 = Date.now();
     try {
-      const r = await handleTurn({ lessonId: c.id, level, scenario, history: historyOf(scenario.openingLine, turnIndex - 1), userText: c.user, turnIndex }, provider, model);
+      const r = await handleTurn({ lessonId: c.id, level, scenario, history, userText: c.user, turnIndex }, provider, model);
       const checks: [string, boolean][] = [
         ["english only", !/[가-힣]/.test(r.reply)],
         [`length ≤ ${LIMIT[level]} words`, words(r.reply) <= LIMIT[level]],
@@ -106,7 +118,7 @@ async function main() {
       if (c.expectClarification) checks.push(["clarification", r.clarification]);
       checks.push(...(c.check?.(r, scenario) ?? []));
       const raw = provider.last;
-      if (c.rawEnding) checks.push(["raw ending has no question", !(raw?.shouldEnd && endsWithQuestion(raw.reply ?? ""))]);
+      if (c.rawEnding) checks.push(["raw ending has no question", !(raw?.shouldEnd && hasQuestion(raw.reply ?? ""))], ["ending sent to the app has no question", !(r.shouldEnd && hasQuestion(r.reply))]);
       const bad = checks.filter(([, ok]) => !ok);
       fail += bad.length ? 1 : 0;
       console.log(`${bad.length ? "FAIL" : "PASS"} ${c.name} (${Date.now() - t0}ms)\n  reply: ${r.reply}${c.rawEnding ? `\n  raw: ${raw?.reply} (shouldEnd=${raw?.shouldEnd}${raw?.shouldEnd ? "" : ", 모델이 끝내지 않음 - 실패 아님"})` : ""}\n  ${checks.map(([n, ok]) => `${ok ? "✓" : "✗"} ${n}`).join("  ")}`);
@@ -126,6 +138,7 @@ async function main() {
     const checks: [string, boolean][] = [
       ["originals were said", r.corrections.every((c) => said.some((t) => t.includes(normQuote(c.original))))],
       ["no Korean in English fields", !/[가-힣]/.test(en.join(" "))],
+      ["meanings are in Korean", r.corrections.every((c) => /[가-힣]/.test(c.meaningKo))],
     ];
     const ok = checks.every(([, v]) => v);
     fail += ok ? 0 : 1;

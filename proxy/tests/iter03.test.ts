@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/router";
 import { FakeProvider } from "../src/providers/fake";
+import { FINAL_GOODBYE } from "../src/handlers/turn";
 import { buildTurn } from "../src/prompts/build";
 import { MAX_BODY_BYTES, MAX_REPLY, MAX_USER_TEXT } from "../src/validate";
 import { ENV, HISTORY, req, SCENARIO, turnBody } from "./fixtures";
@@ -59,7 +60,7 @@ describe("TASK-070 끝내는 응답", () => {
     [5, "Enjoy your stay! Anything else?", true, "Enjoy your stay!", true],
     [5, "Anything else I can help with?", true, "Anything else I can help with?", false],
     [5, "What's your room number?", false, "What's your room number?", false],
-    [12, "Anything else?", false, "Anything else?", true],
+    [12, "Anything else?", false, FINAL_GOODBYE, true],
     // 표 밖: 질문만 여러 개면 원래 응답을 그대로 두고 대화를 잇는다
     [5, "Is that all? Anything else?", true, "Is that all? Anything else?", false],
     [5, "Good night!", true, "Good night!", true],

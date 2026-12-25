@@ -99,17 +99,21 @@ describe("S08 roleplay — TASK-038", () => {
   });
   it("임계 시간(기본 3초) 넘으면 '생각 중'", async () => {
     expect(ROLEPLAY_TIMING.thinkingMs).toBe(3000);
-    ROLEPLAY_TIMING.thinkingMs = 150;
+    // 실제 대기 시간끼리 비교하지 않는다 (ISS-039)
     try {
+      ROLEPLAY_TIMING.thinkingMs = 60000; // ① 임계 시간 전: 응답을 기다리는 중에도 없음
       const m = await setup();
       let resolve!: (v: any) => void;
-      m.api.turn.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+      m.api.turn.mockImplementation(() => new Promise((r) => (resolve = r)));
       await begin(m);
       await voiceTurn(m, "hello"); // 자동 전송, 응답 대기 중
-      await act(() => new Promise((r) => setTimeout(r, 50)));
+      expect(S().status).toBe("sending");
       expect(screen.queryByTestId("rp-thinking")).toBeNull();
-      await act(() => new Promise((r) => setTimeout(r, 200)));
-      expect(screen.getByTestId("rp-thinking")).toBeTruthy();
+      await act(async () => resolve(reply("hi")));
+      await act(async () => m.tts.finish());
+      ROLEPLAY_TIMING.thinkingMs = 20; // ② 임계 시간 뒤: 나타나고, 응답이 오면 사라짐
+      await voiceTurn(m, "again");
+      expect(await screen.findByTestId("rp-thinking")).toBeTruthy();
       await act(async () => resolve(reply("hi")));
       expect(screen.queryByTestId("rp-thinking")).toBeNull();
     } finally {

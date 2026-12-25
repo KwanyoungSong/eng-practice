@@ -19,6 +19,15 @@ export function clearRecordings(): number {
   return n;
 }
 
+/** 삭제를 시도하고 실패는 삼킨다. 못 지운 녹음은 다음 앱 시작 때 다시 지운다 (iter-04 §8.2) */
+export function clearQuietly(clear: () => number): void {
+  try {
+    clear();
+  } catch {
+    // 앱 시작·이동·요약을 막지 않는다. 오류 내용은 남기지 않는다 (NFR-05)
+  }
+}
+
 let player: ReturnType<typeof createAudioPlayer> | null = null;
 export function playRecording(uri: string) {
   player?.remove();

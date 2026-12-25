@@ -42,13 +42,20 @@ export function scenarioPayload(lesson: Lesson): ScenarioPayload {
 
 export const CLIENT_TIMEOUTS = { turn: 10000, hint: 10000, feedback: 18000 }; // [가정] 30-design §11-9
 
+const isUp = (s: Network.NetworkState) => !!s.isConnected && s.isInternetReachable !== false;
+
 export async function defaultIsOnline(): Promise<boolean> {
   try {
-    const s = await Network.getNetworkStateAsync();
-    return !!s.isConnected && s.isInternetReachable !== false;
+    return isUp(await Network.getNetworkStateAsync());
   } catch {
     return true;
   }
+}
+
+/** 연결이 바뀔 때마다 알린다 (iter-04 ADR-030). 돌려준 함수로 구독을 끊는다 */
+export function watchOnline(cb: (online: boolean) => void): () => void {
+  const sub = Network.addNetworkStateListener((s) => cb(isUp(s)));
+  return () => sub.remove();
 }
 
 type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;

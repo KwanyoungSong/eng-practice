@@ -4,6 +4,7 @@ import { View } from "react-native";
 import { ko } from "../i18n/ko";
 import { autosave } from "../services/autosave";
 import { useServices } from "../services/context";
+import { clearQuietly } from "../services/recordings";
 import { useLessonSession } from "../state/lessonSession";
 import { useConversationSession } from "../state/conversationSession";
 import { cardCandidates } from "../lib/cards";
@@ -31,13 +32,11 @@ export function DoneScreen({ lessonId }: { lessonId: string }) {
         if (await autosave("review card", () => s.repos.reviews.create(c, today))) created++;
       const secs = sess.elapsedSeconds(s.now());
       await autosave("study time", () => s.repos.study.addSeconds(today, secs));
-      try {
-        s.recordings.clear(); // NFR-05b 레슨 종료 시 녹음 삭제
-      } catch {
-        // 못 지운 녹음은 다음 앱 시작 때 지운다 (createServices)
-      }
+      clearQuietly(() => s.recordings.clear()); // NFR-05b 레슨 종료 시 녹음 삭제
+      // 이미 완료한 레슨이거나 진도를 읽지 못하면 미완료 안내를 하지 않는다 (iter-04 §4.7)
+      const completed = sess.feedback !== null || (await s.repos.progress.all().then((p) => p[lesson.id]?.status === "completed", () => true));
       const { setWrapup, saveFailed } = useLessonSession.getState();
-      setWrapup({ created, minutes: Math.round(secs / 60), completed: sess.feedback !== null, saveFailed });
+      setWrapup({ created, minutes: Math.round(secs / 60), completed, saveFailed });
     })();
   }, [lesson, s]);
 

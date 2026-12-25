@@ -1,6 +1,7 @@
 // TASK-031 공통 UI: useLayout(600 기준), 테마, VerdictBadge(색+글자), TwoPane, Button(최소 48)
-import React, { useRef, useState } from "react";
+import React, { useContext, useRef, useState } from "react";
 import { AccessibilityRole, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextStyle, useWindowDimensions, View, ViewStyle } from "react-native";
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import type { Verdict } from "../lib/compare/align";
 import { ko } from "../i18n/ko";
 
@@ -75,8 +76,15 @@ export function TwoPane({ left, right, layout }: { left: React.ReactNode; right:
   );
 }
 
+const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
+/** 안전 영역. Provider 밖에서는 모두 0 (useSafeAreaInsets 는 예외를 던진다) */
+export const useInsets = () => useContext(SafeAreaInsetsContext) ?? NO_INSETS;
+
+/** 새 화면은 이 부품을 쓰면 좌우·아래 안전 영역이 지켜진다. 위쪽은 불투명 헤더가 맡는다 (iter-04 ADR-026) */
 export function Screen({ children, scroll = true, maxWidth }: { children: React.ReactNode; scroll?: boolean; maxWidth?: number }) {
-  const inner = <View style={[{ padding: 16, gap: 12 }, maxWidth ? { maxWidth, width: "100%", alignSelf: "center" } : null]}>{children}</View>;
+  const insets = useInsets();
+  const pad = { paddingTop: 16, paddingLeft: Math.max(16, insets.left), paddingRight: Math.max(16, insets.right), paddingBottom: 16 + insets.bottom };
+  const inner = <View style={[{ ...pad, gap: 12 }, maxWidth ? { maxWidth, width: "100%", alignSelf: "center" } : null]}>{children}</View>;
   return scroll ? <ScrollView style={{ flex: 1, backgroundColor: theme.bg }}>{inner}</ScrollView> : <View style={{ flex: 1, backgroundColor: theme.bg }}>{inner}</View>;
 }
 

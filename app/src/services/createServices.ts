@@ -4,8 +4,8 @@ import { openAppDb } from "../data/db";
 import { openRepos, Repos } from "../data/repos";
 import { BundledContentSource, loadDiagnosis, loadRoutine } from "../content/source";
 import { DeviceStt, DeviceTts } from "./speech";
-import { defaultIsOnline, TutorApiClient } from "./tutorApi";
-import { clearRecordings, playRecording, recordingsDir, stopRecordingPlayback } from "./recordings";
+import { defaultIsOnline, TutorApiClient, watchOnline } from "./tutorApi";
+import { clearQuietly, clearRecordings, playRecording, recordingsDir, stopRecordingPlayback } from "./recordings";
 import { FreeEntitlements } from "./entitlements";
 import { localDay } from "../lib/date";
 import type { AppServices, Nav } from "./context";
@@ -17,7 +17,7 @@ export const APP_TOKEN = process.env.EXPO_PUBLIC_APP_TOKEN ?? "";
 export async function createServices(nav: Nav): Promise<AppServices> {
   const db = await openAppDb();
   let repos: Repos = await openRepos(db);
-  clearRecordings(); // NFR-05b: 시작 시 남은 녹음 삭제 (비정상 종료 대비)
+  clearQuietly(clearRecordings); // NFR-05b: 시작 시 남은 녹음 삭제 (비정상 종료 대비)
   const s: AppServices = {
     db,
     get repos() {
@@ -33,6 +33,7 @@ export async function createServices(nav: Nav): Promise<AppServices> {
     stt: new DeviceStt(),
     api: new TutorApiClient({ baseUrl: PROXY_URL, appToken: APP_TOKEN }),
     isOnline: defaultIsOnline,
+    onOnlineChange: watchOnline,
     recordings: { dirUri: () => recordingsDir().uri, clear: clearRecordings, play: playRecording, stop: stopRecordingPlayback },
     entitlements: FreeEntitlements,
     openSettings: () => void Linking.openSettings(),

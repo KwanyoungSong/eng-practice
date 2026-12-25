@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../src/router";
 import { FakeProvider } from "../src/providers/fake";
 import { isQuoteOf } from "../src/handlers/common";
-import { stripTrailingQuestion } from "../src/handlers/turn";
+import { removeQuestions } from "../src/handlers/turn";
 import { buildFeedback, buildTurn, PROMPT_VERSION } from "../src/prompts/build";
 import { turnPhase } from "../src/prompts/phase";
 import { MAX_HISTORY, MAX_REPLY } from "../src/validate";
@@ -62,12 +62,12 @@ describe("TASK-049 턴 단계", () => {
     expect(sys(12)).toContain("turn 12 of 12");
     expect(sys(12)).not.toContain(SCENARIO.closingPrompt);
   });
-  it("stripTrailingQuestion", () => {
-    expect(stripTrailingQuestion("Take care. Anything else?")).toBe("Take care.");
-    expect(stripTrailingQuestion("Take care. Is that all? Anything else?")).toBe("Take care.");
-    expect(stripTrailingQuestion("Anything else?")).toBe("Anything else?");
-    expect(stripTrailingQuestion("Really? Take care!")).toBe("Really? Take care!");
-    expect(stripTrailingQuestion("Goodbye! Is that okay, Mr. Kim?")).toBe("Goodbye!");
+  it("removeQuestions", () => {
+    expect(removeQuestions("Take care. Anything else?")).toBe("Take care.");
+    expect(removeQuestions("Take care. Is that all? Anything else?")).toBe("Take care.");
+    expect(removeQuestions("Anything else?")).toBe("");
+    expect(removeQuestions("Really? Take care!")).toBe("Take care!");
+    expect(removeQuestions("Goodbye! Is that okay, Mr. Kim?")).toBe("Goodbye!");
   });
   it("마지막 턴에만 후처리 적용", async () => {
     const out = reply("Take care. Anything else?");
@@ -76,7 +76,7 @@ describe("TASK-049 턴 단계", () => {
     const mid = await call(new FakeProvider([out]), "/v1/chat/turn", turnBody({ turnIndex: 11 }));
     expect(mid.body).toMatchObject({ reply: "Take care. Anything else?", shouldEnd: false });
   });
-  it("프롬프트 버전", () => expect(PROMPT_VERSION).toBe("2026-12-25.2"));
+  it("프롬프트 버전", () => expect(PROMPT_VERSION).toBe("2026-12-25.3"));
 });
 
 describe("TASK-050 피드백", () => {

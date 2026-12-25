@@ -7,10 +7,14 @@ compatibility_flags = ["nodejs_compat"]
 [observability]
 enabled = false
 
+# 한국에서 접속해도 홍콩(HKG)에서 실행될 수 있고 거기서는 Gemini 호출이 계속 실패한다 (ISS-057). 도쿄 근처에서 실행한다
+[placement]
+region = "aws:ap-northeast-1"
+
 [vars]
 # [가정] 실제 무료 모델 ID는 사람이 `GET /v1beta/models`로 확인 후 교체 (30-design §11 Q4)
 GEMINI_MODEL_TURN = "gemini-flash-lite-latest"
-GEMINI_MODEL_FEEDBACK = "gemini-flash-latest"
+GEMINI_MODEL_FEEDBACK = "gemini-flash-lite-latest"
 
 # 비밀값은 저장소에 두지 않는다:
 #   npx wrangler secret put GEMINI_API_KEY

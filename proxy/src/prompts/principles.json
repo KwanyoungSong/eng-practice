@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-25.2",
+  "version": "2026-12-25.3",
   "source": "loop/iter-01/20-prd.md §6 AI 튜터 대화 원칙 (레벨별) + 공통 원칙 1~9",
   "levels": {
     "BEG": {
@@ -63,7 +63,7 @@
       "\"original\" must be copied exactly from the numbered list of the user's utterances. \"quote\" fields must also be copied from that list, or be null.",
       "\"original\" must be a complete sentence or phrase the user said (at least 3 words, or the whole utterance), not a single word.",
       "If there is nothing to correct, return an empty corrections array and fill \"noCorrectionAlternative\" with one more advanced alternative expression.",
-      "Always write \"explanationKo\" (one line, Korean) and \"meaningKo\" (Korean meaning of the corrected sentence)."
+      "Always write \"explanationKo\" (one line, Korean) and \"meaningKo\" (Korean meaning of the corrected sentence). Write \"meaningKo\" in Korean only and never copy English words from \"corrected\" into it, except names."
     ],
     "levelStyle": {
       "BEG": "Make \"corrected\" a short, easy sentence. Keep explanations very simple.",

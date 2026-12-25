@@ -10,15 +10,15 @@ import { useConversationSession } from "../state/conversationSession";
 import { FeedbackResponse, TutorApiError } from "../services/tutorApi";
 import { compareSentence, THRESHOLDS } from "../lib/compare/align";
 import { compareHintsFor } from "../lib/compare/hints";
+import { usableMeaning } from "../lib/meaning";
 import { ListenHandle, VOICE_END_SILENCE_MS } from "../services/speech";
 import { routeForStep } from "../lib/lessonFlow";
 import type { Lesson } from "../content/schema";
 import { Button, H1, H2, ListItem, P, Screen, theme, TwoPane, useLayout } from "../components/ui";
 import { CorrectionBody, CriteriaList, GoodPoint, NoCorrections } from "../components/FeedbackParts";
-import { checkMic, MicIssue, MicPermissionModal } from "../components/MicPermissionModal";
+import { MicIssue, MicPermissionModal, tryCheckMic } from "../components/MicPermissionModal";
 import { useLesson } from "../components/useLesson";
 
-const HANGUL_RE = /[가-힣]/;
 const RESULT_COLOR = { success: theme.pass, almost: theme.almost, retry: theme.retry };
 
 export function FeedbackScreen({ lessonId }: { lessonId: string }) {
@@ -34,8 +34,9 @@ export function FeedbackScreen({ lessonId }: { lessonId: string }) {
   const [koOpen, setKoOpen] = useState<Set<number>>(new Set());
   /** 다시 말해 보기: empty = 빈 인식·일시 오류 (점수 없음) */
   const [retry, setRetry] = useState<Record<number, { phase: "empty" } | { phase: "done"; score: number }>>({});
-  /** 말하는 중인 교정 (버튼을 누른 때부터 듣기가 끝날 때까지) */
-  const [sayingIdx, setSayingIdx] = useState<number | null>(null);
+  /** 말하는 중인 교정 (버튼을 누른 때부터 듣기가 끝날 때까지). stopping = "다 말했어요"를 누르고 결과를 기다림 */
+  const [saying, setSaying] = useState<{ i: number; phase: "checking" | "listening" | "stopping" } | null>(null);
+  const sayingIdx = saying?.i ?? null;
   const [micIssue, setMicIssue] = useState<MicIssue | null>(null);
   const handle = useRef<ListenHandle | null>(null);
   const alive = useRef(true);
@@ -81,10 +82,14 @@ export function FeedbackScreen({ lessonId }: { lessonId: string }) {
     };
   }, []);
 
-  const next = () => {
+  /** 마이크 확인·듣기를 버리고 카드를 되돌린다 */
+  const dropSaying = () => {
     saySeq.current++;
     handle.current?.cancel();
-    setSayingIdx(null);
+    setSaying(null);
+  };
+  const next = () => {
+    dropSaying();
     setStep("wrapup");
     s.nav.push(routeForStep(lessonId, "wrapup"));
   };
@@ -103,18 +108,19 @@ export function FeedbackScreen({ lessonId }: { lessonId: string }) {
   const sayAgain = async (i: number) => {
     if (sayingIdx !== null) return;
     const my = ++saySeq.current;
-    setSayingIdx(i);
-    const issue = await checkMic(s.stt, s.isOnline); // 탭할 때마다 확인 (그 사이 권한이 바뀔 수 있음)
+    setSaying({ i, phase: "checking" });
+    const issue = await tryCheckMic(s.stt, s.isOnline); // 탭할 때마다 확인 (그 사이 권한이 바뀔 수 있음)
     if (!alive.current || my !== saySeq.current) return;
     if (issue) {
-      setSayingIdx(null);
+      setSaying(null);
       return setMicIssue(issue);
     }
     const finish = (r?: { phase: "empty" } | { phase: "done"; score: number }) => {
-      setSayingIdx(null);
+      setSaying(null);
       setRetry(({ [i]: _old, ...rest }) => (r ? { ...rest, [i]: r } : rest));
     };
     setRetry(({ [i]: _old, ...rest }) => rest);
+    setSaying({ i, phase: "listening" });
     handle.current = s.stt.listen(
       {
         onFinal: async (text) => {
@@ -137,6 +143,16 @@ export function FeedbackScreen({ lessonId }: { lessonId: string }) {
     );
   };
 
+  const stopSaying = (i: number) => {
+    setSaying({ i, phase: "stopping" });
+    handle.current?.stop(); // 결과는 onFinal 로 온다
+  };
+  /** 점수도 "다시 말해 주세요"도 남기지 않는다 */
+  const cancelSaying = (i: number) => {
+    dropSaying();
+    setRetry(({ [i]: _old, ...rest }) => rest);
+  };
+
   const correctionCard = (i: number) => {
     const c = feedback.corrections[i];
     const rt = retry[i];
@@ -144,12 +160,21 @@ export function FeedbackScreen({ lessonId }: { lessonId: string }) {
       <View key={i} testID={`fb-corr-${i}`} style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, gap: 4 }}>{children}</View>
     );
     // 말하는 동안 문장과 설명을 가리고 뜻만 보인다 (iter-03 ADR-018). 설명에도 정답 단어가 들어간다
-    if (sayingIdx === i)
+    if (saying?.i === i) {
+      const meaning = usableMeaning(c.meaningKo, c.corrected);
       return box(
-        <P testID={`fb-recall-${i}`}>
-          {HANGUL_RE.test(c.meaningKo ?? "") ? `${ko.feedback.sayAgainPrompt} — ${c.meaningKo}` : ko.feedback.sayAgainNoMeaning(c.original)}
-        </P>,
+        <>
+          <P testID={`fb-recall-${i}`}>{meaning ? `${ko.feedback.sayAgainPrompt} — ${meaning}` : ko.feedback.sayAgainNoMeaning(c.original)}</P>
+          <P testID={`fb-say-status-${i}`} style={{ color: theme.sub }}>{saying.phase === "checking" ? ko.mic.checking : ko.feedback.listening}</P>
+          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+            {saying.phase !== "checking" && (
+              <Button testID={`fb-say-stop-${i}`} label={ko.feedback.stopSaying} disabled={saying.phase === "stopping"} onPress={() => stopSaying(i)} />
+            )}
+            <Button kind="secondary" testID={`fb-say-cancel-${i}`} label={ko.feedback.cancelSaying} onPress={() => cancelSaying(i)} />
+          </View>
+        </>,
       );
+    }
     return box(
       <>
         <CorrectionBody prefix="fb" index={i} correction={c} level={level} open={koOpen.has(i)} onOpen={() => setKoOpen(new Set(koOpen).add(i))} />

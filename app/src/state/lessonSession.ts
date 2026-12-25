@@ -7,7 +7,7 @@ import type { TtsRate } from "../data/repos/settings";
 
 export interface ShadowResult { score: number; verdict: Verdict; bestScore: number; recognized: string }
 
-/** completed: 피드백까지 마쳤음 / saveFailed: 레슨 중 자동 저장이 하나라도 실패 */
+/** completed: 피드백을 받았거나, 레슨이 이미 완료 상태이거나, 진도를 읽지 못함 (미완료 안내를 숨긴다) / saveFailed: 레슨 중 자동 저장이 하나라도 실패 */
 export interface WrapupSummary { created: number; minutes: number; completed: boolean; saveFailed: boolean }
 
 export interface LessonSessionState {

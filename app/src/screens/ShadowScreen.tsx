@@ -49,11 +49,7 @@ export function ShadowScreen({ lessonId }: { lessonId: string }) {
     s.tts.stop();
     s.recordings.play(uri);
   };
-  const record = () => {
-    if (!mic.micOk) {
-      if (mic.issue) mic.setIssue(mic.issue);
-      return;
-    }
+  const record = (persist: boolean) => {
     stopPlayback(); // 마이크가 열려 있는 동안 스피커에서 소리가 나지 않게
     setPhase("recording");
     setSecs(0);
@@ -76,17 +72,18 @@ export function ShadowScreen({ lessonId }: { lessonId: string }) {
         onError: (code) => {
           clearInterval(timer.current);
           setPhase("ready");
-          if (code === "PERMISSION_DENIED" || code === "NOT_SUPPORTED") mic.setIssue(code);
-          else if (code === "NETWORK") mic.setIssue("OFFLINE_REMOTE");
+          if (code === "PERMISSION_DENIED" || code === "NOT_SUPPORTED") mic.report(code);
+          else if (code === "NETWORK") mic.report("OFFLINE_REMOTE");
           else setPhase("empty");
         },
       },
-      { persist: mic.persist, outputDirectory: s.recordings.dirUri(), contextualStrings: [item.en] },
+      { persist, outputDirectory: s.recordings.dirUri(), contextualStrings: [item.en] },
     );
   };
   const stopRec = () => handle.current?.stop();
   /** 다른 문장·다음 단계로 이동: 녹음 중이면 버리고(결과 표시·저장 없음) 재생도 멈춘다 */
   const discard = () => {
+    mic.cancel();
     handle.current?.cancel();
     clearInterval(timer.current);
     stopPlayback();
@@ -119,7 +116,7 @@ export function ShadowScreen({ lessonId }: { lessonId: string }) {
         {phase === "recording" ? (
           <Button testID="shadow-stop" label={`${ko.shadow.stop} (${ko.shadow.recording(secs)})`} onPress={stopRec} />
         ) : (
-          <Button testID="shadow-record" label={phase === "result" ? ko.shadow.retry : ko.shadow.record} onPress={record} />
+          <Button testID="shadow-record" label={mic.state === "checking" ? ko.mic.checking : phase === "result" ? ko.shadow.retry : ko.shadow.record} disabled={mic.state === "checking"} onPress={() => mic.run(record)} />
         )}
       </View>
       {phase === "empty" && <P testID="shadow-empty" style={{ color: theme.retry }}>{ko.shadow.sayAgain}</P>}
@@ -142,7 +139,7 @@ export function ShadowScreen({ lessonId }: { lessonId: string }) {
         <Button kind="secondary" testID="shadow-next" label={ko.shadow.next} onPress={() => go(idx + 1)} />
       ) : null}
       <Button testID="shadow-finish" label={ko.shadow.finish} onPress={finish} />
-      <MicPermissionModal issue={mic.issue && phase !== "recording" && mic.checked ? mic.issue : null} onClose={() => mic.setIssue(null)} onOpenSettings={s.openSettings} />
+      <MicPermissionModal issue={phase !== "recording" ? mic.issue : null} onClose={mic.close} onOpenSettings={s.openSettings} />
     </Screen>
   );
   if (layout === "phone") return card;

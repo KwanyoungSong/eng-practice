@@ -33,8 +33,8 @@ export function goalBlock(s: Scenario): string {
   ].join("\n");
 }
 
-/** 12턴 전에 끝낼 때도 질문 없이 (iter-03 30-design §7, ADR-022) */
-const EARLY_END = `If you end the conversation in this reply ("shouldEnd": true), say only a short goodbye with no question.`;
+/** 12턴 전에 끝낼 때도 질문 없이 (iter-03 30-design §7, ADR-022). 앞줄은 레벨 규칙의 "질문 1개"보다 우선함을 알린다 (iter-04 §7) */
+const EARLY_END = `The next rule overrides every rule above about asking questions.\nIf you end the conversation in this reply ("shouldEnd": true), say only a short goodbye with no question.`;
 
 /** ⑦ 턴 단계 절 (iter-02 §7.2, iter-03 §7 문구 그대로) */
 export function phaseBlock(phase: TurnPhase, n: number, max: number, closingPrompt: string): string {

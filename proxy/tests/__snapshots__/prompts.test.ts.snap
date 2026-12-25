@@ -40,6 +40,7 @@ This is turn 10 of 12. The scene must end by turn 12.
 If the user has not finished the goal and closed the conversation yet, lead them to wrap up now with this line or a natural variation of it: "Is there anything else I can help you with?"
 If you already said that line, do not repeat it; respond naturally and help the user close the conversation.
 Do not say goodbye first unless the user has already done so.
+The next rule overrides every rule above about asking questions.
 If you end the conversation in this reply ("shouldEnd": true), say only a short goodbye with no question."
 `;
 
@@ -121,5 +122,6 @@ Success criteria:
 Return JSON only: {"reply": string (your next line, English only), "shouldEnd": boolean (true only when all success criteria are met and you said goodbye, or this is the final turn), "clarification": boolean (true if you asked the user to repeat or clarify), "sayThis": string or null}.
 # 7. Turn status
 This is turn 1 of 12. Keep the scene going unless all success criteria are already met.
+The next rule overrides every rule above about asking questions.
 If you end the conversation in this reply ("shouldEnd": true), say only a short goodbye with no question."
 `;
