@@ -6,8 +6,8 @@
 | 항목 | 값 |
 |------|----|
 | 반복 (iteration) | 05 |
-| 현재 단계 | 3 설계 대기 (범위 확정 완료, PRD r4 승인) |
-| **다음 차례** | **architect** ([3] 설계) · 입력: loop/iter-01/20-prd.md (r4, 승인), loop/iter-05/21-routine-patch.md, loop/iter-04/30-design.md, loop/iter-04/70-iteration-summary.md §3~§6, loop/BACKLOG.md, 아래 scope · 산출물: loop/iter-05/30-design.md |
+| 현재 단계 | 4 개발 대기 (설계 완료, TASK 096~113) |
+| **다음 차례** | **developer** ([4] 개발) · 입력: loop/iter-05/30-design.md (§10 TASK와 고칠 수 있는 테스트 목록), loop/iter-01/20-prd.md (r4) §3.1~3.5, loop/iter-05/21-routine-patch.md, loop/BACKLOG.md, app/AGENTS.md · 산출물: app/, proxy/, loop/iter-05/40-dev-report.md |
 | 게이트 A (PRD 승인) | 승인 (2026-12-24, 기본값 D1~D3. D4는 2026-12-25 답변) / iter-05: r3 승인 (2026-12-25, 기본값 D5~D8), r4 승인 (2026-12-25, 기본값 D9~D11) |
 | 게이트 B (반복 종료) | iter-01: 진행 승인 (2026-12-24, 선택지 1, S2 ISS-006·011 이월 승인) / iter-02: 진행 승인 (2026-12-25, 선택지 1, S2 ISS-011 이월 승인) / iter-03: 진행 승인 (2026-12-25, S2 ISS-011 이월 승인) / iter-04: 진행 승인 (2026-12-25, S2 ISS-011 이월 승인, iter-05는 [2]부터) |
 | **[5] 테스트 시작 조건** | **환경 준비 완료** (사람 결정, 2026-12-25). [4]가 끝났을 때 아래 "환경 준비"가 남아 있으면 다음 차례는 tester가 아니라 **사람(환경 준비)** |
@@ -104,8 +104,8 @@
 | 2 기획 | planner | iter-01/20-prd.md (r4), iter-05/21-routine-patch.md | 완료 (status: ready) |
 | ◆ 게이트 A | 사람 | 20-prd §11 | r3·r4 승인 (2026-12-25, 기본값대로) |
 | 범위 확정 | orchestrator | STATUS scope, BACKLOG | 완료 (2026-12-25) |
-| 3 설계 | architect | iter-05/30-design.md | **다음 차례** |
-| 4 개발 | developer | iter-05/40-dev-report.md | 대기 |
+| 3 설계 | architect | iter-05/30-design.md | 완료 (status: ready, TASK 18개) |
+| 4 개발 | developer | iter-05/40-dev-report.md | **다음 차례** |
 | 5 테스트 | tester | iter-05/50-test-report.md | 대기 |
 | 6 리뷰 | reviewer | iter-05/60-review.md | 대기 |
 | 7 판정 | orchestrator | iter-05/70-iteration-summary.md | 대기 |
@@ -118,6 +118,7 @@
 ## 이력 (최신이 위)
 | 일시 | 에이전트 | 내용 |
 |------|---------|------|
+| 2026-12-25 23:27 | architect | iter-05 3단계 설계 완료 (30-design.md, status: ready). ISS 22건·REQ-028·개정 REQ 6건·NFR-03 전부 매핑, 신규 ADR-031~040, TASK 18개(096~113), 수동 항목 M-36~40 추가(35 → 40개). 주요 결정: 앱 시작 때 무음 모드 재생 설정(070, 원인은 [가정]), 음질을 음성 ID로 판정해 자동 선택(061), 프록시 전체 시간 상한 안 재시도 1회(056), 고칠 표현을 먼저 쓰는 응답 필드(062), 모델 비교 뒤 정식 이름 고정(066), 테스트용 시계(039·069). 범위 축소 제안 없음, 신규 ISS 없음, 코드 변경·커밋 없음. 다음 차례 → developer |
 | 2026-12-25 23:16 | orchestrator | "범위" 모드: iter-05 scope 확정. REQ = 신규 028, 개정 006·008·010·012·014·016과 NFR-03, 나머지 MVP는 회귀 검증. ISS 20 → 22건(P0 2·P1 11·P2 9): ISS-069는 사람 결정과 게이트 A 승인에 따라 P1, ISS-070은 기존 REQ의 결함으로 보고 P0에 편입(S2는 제안값, 원인 [가정], 사람이 바꿀 수 있음). 코드 변경·커밋 없음. 다음 차례 → architect |
 | 2026-12-25 23:13 | 사람 | 게이트 A: PRD r4 승인 — "기본값대로"(D9~D11, [가정] 25~28). 다음 차례 → orchestrator("범위" 모드) |
 | 2026-12-25 23:12 | 사람 | ISS-070 추가 정보: iPad가 무음 모드로 되어 있어 해제함. 원인 후보(재생용 오디오 설정 없음)와 맞음. 해제 뒤 소리가 나는지는 답 대기. 무음 모드에서도 학습 음성이 나오게 하는 수정은 iter-05 편입 제안 유지. 다음 차례 유지 → 사람(게이트 A, PRD r4) |
