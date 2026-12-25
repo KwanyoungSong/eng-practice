@@ -14,3 +14,5 @@ app/ios/
 app/android/
 .expo/
 .wrangler/
+# iter-05 TASK-097: 실키 측정 원문
+proxy/eval-out/

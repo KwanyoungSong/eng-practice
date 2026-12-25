@@ -8,6 +8,7 @@ import { useServices } from "../services/context";
 import { useSettingsStore } from "../state/settingsStore";
 import { Button, H1, H2, P, Screen, Segmented, theme, TwoPane, useLayout } from "../components/ui";
 import { useLoad } from "../components/useLoad";
+import { useOnline } from "../components/useOnline";
 
 export function HomeScreen({ focusKey = 0 }: { focusKey?: number }) {
   const s = useServices();
@@ -16,11 +17,12 @@ export function HomeScreen({ focusKey = 0 }: { focusKey?: number }) {
   const situation = useSettingsStore((x) => x.situation);
   const setSituation = useSettingsStore((x) => x.setSituation);
   const [selected, setSelected] = useState<string | null>(null);
+  const online = useOnline();
   const { data } = useLoad(async () => {
-    const [all, progress, due, streak, online] = await Promise.all([
-      s.content.listLessons(), s.repos.progress.all(), s.repos.reviews.due(s.today()), s.repos.study.streak(s.today()), s.isOnline(),
+    const [all, progress, due, streak] = await Promise.all([
+      s.content.listLessons(), s.repos.progress.all(), s.repos.reviews.due(s.today()), s.repos.study.streak(s.today()),
     ]);
-    return { all, progress, dueCount: due.length, streak, online };
+    return { all, progress, dueCount: due.length, streak };
   }, [s, focusKey]);
 
   if (!data) return <Screen><P>{ko.common.loading}</P></Screen>;
@@ -38,7 +40,7 @@ export function HomeScreen({ focusKey = 0 }: { focusKey?: number }) {
         </View>
       </View>
       <P testID="home-level">{`${ko.levels[level].name} (${ko.levels[level].cefr}) · ${ko.home.streak(data.streak)}`}</P>
-      {!data.online && <P testID="home-offline" style={{ color: theme.almost }}>{ko.home.offline}</P>}
+      {!online && <P testID="home-offline" style={{ color: theme.almost }}>{ko.home.offline}</P>}
       {data.dueCount > 0 && <Button testID="home-review" label={ko.home.reviewToday(data.dueCount)} onPress={() => s.nav.push("/review")} />}
       <Segmented<Situation> testIDPrefix="sit" value={situation} onChange={(v) => { setSituation(v); setSelected(null); }} options={SITUATIONS.map((v) => ({ value: v, label: ko.situations[v] }))} />
       {lessons.length === 0 && <P>{ko.home.emptyCell}</P>}

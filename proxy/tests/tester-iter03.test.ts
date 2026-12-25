@@ -26,17 +26,21 @@ describe("TC-P-30 끝내는 응답에 질문이 남지 않음", () => {
     ['Good night! "Anything else?"', "Good night!"],
     ["Good night! (Anything else?)", "Good night!"],
     ["Good night! Really?! Anything else??", "Good night!"],
-    ["Thank you, Mr. Kim. Will that be all?", "Thank you, Mr. Kim."],
     ["Good night!\nAnything else?", "Good night!"],
   ])("%j", async (text, want) => {
     for (const n of [5, 12]) expect(await turn(n, text, true)).toMatchObject({ reply: want, shouldEnd: true });
+  });
+  it("인사가 없던 응답: 12턴은 인사를 붙여 끝내고, 턴이 남았으면 원문 그대로 잇는다 (iter-05 ADR-038)", async () => {
+    const text = "Thank you, Mr. Kim. Will that be all?";
+    expect(await turn(12, text, true)).toMatchObject({ reply: "Thank you, Mr. Kim. Take care! Bye for now!", shouldEnd: true });
+    expect(await turn(5, text, true)).toMatchObject({ reply: text, shouldEnd: false });
   });
   it.each([
     "Boarding starts at 1:50 p.m. Is there anything else I can help you with?",
     "Breakfast opens at 6 a.m. Anything else?",
   ])("시각(a.m./p.m.)으로 끝난 문장 뒤의 질문: %j", async (text) => {
     const r = await turn(12, text, true);
-    expect(r).toMatchObject({ reply: text.slice(0, text.indexOf(".m.") + 3), shouldEnd: true });
+    expect(r).toMatchObject({ reply: `${text.slice(0, text.indexOf(".m.") + 3)} Take care! Bye for now!`, shouldEnd: true });
   });
   it("문장 중간의 p.m.은 자르지 않음", async () => {
     expect(await turn(12, "We close at 9 p.m. on Friday. See you!", true)).toMatchObject({ reply: "We close at 9 p.m. on Friday. See you!", shouldEnd: true });

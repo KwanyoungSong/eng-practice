@@ -76,14 +76,16 @@ describe("TASK-086 S08 폰 압축 배치 (852×393 + 키보드)", () => {
     setWindow(852, 393);
     const { m } = await open({ insets: LAND });
     await begin(m);
-    expect(css(screen.getByTestId("rp-controls"))).toMatchObject({ maxHeight: "50%", paddingBottom: 21 });
+    expect(css(screen.getByTestId("rp-controls"))).toMatchObject({ flexShrink: 1, paddingBottom: 21 });
+    expect(css(screen.getByTestId("rp-controls"))).not.toHaveProperty("maxHeight");
     await kb.show();
     for (const id of HIDDEN) expect([id, screen.queryByTestId(id)]).toEqual([id, null]);
     const row = screen.getByTestId("rp-input").parent!;
     expect(css(row).flexDirection).toBe("row");
     for (const id of ["rp-send", "rp-kb-hide"]) expect(screen.getByTestId(id).parent).toBe(row);
     expect(screen.queryByTestId("rp-edit-cancel")).toBeNull();
-    expect(css(screen.getByTestId("rp-controls"))).toMatchObject({ maxHeight: "100%", flexShrink: 1, paddingBottom: 0 });
+    expect(css(screen.getByTestId("rp-controls"))).toMatchObject({ flexShrink: 1, paddingBottom: 0 });
+    expect(css(screen.getByTestId("rp-controls"))).not.toHaveProperty("maxHeight");
     expect(screen.getByTestId("rp-transcript")).toBeTruthy();
     await press("rp-kb-hide");
     expect(kb.dismiss).toHaveBeenCalledTimes(1);
@@ -122,7 +124,7 @@ describe("TASK-086 S08 폰 압축 배치 (852×393 + 키보드)", () => {
     expect(compactShown()).toBe(false);
     expect(screen.getByTestId("rp-input")).toBe(input);
   });
-  it("고치는 중 + 1000자 초과: 안내는 입력창 위, 취소가 같은 줄, 입력창 최대 64 → 취소하면 닫힘", async () => {
+  it("고치는 중 + 1000자 초과: 안내는 입력 줄 안에 짧게, 취소가 같은 줄, 입력창 최대 64 → 취소하면 닫힘", async () => {
     setWindow(852, 393);
     const { m } = await open({ input: "voice", insets: LAND });
     await begin(m);
@@ -132,8 +134,10 @@ describe("TASK-086 S08 폰 압축 배치 (852×393 + 키보드)", () => {
     await kb.show();
     const row = screen.getByTestId("rp-input").parent!;
     expect(screen.getByTestId("rp-edit-cancel").parent).toBe(row);
-    const siblings = row.parent!.children;
-    expect(siblings.indexOf(screen.getByTestId("rp-too-long"))).toBeLessThan(siblings.indexOf(row));
+    const note = screen.getByTestId("rp-too-long");
+    expect(note.parent).toBe(row);
+    expect(note.props.children).toBe("1299/1000자");
+    expect(note.props.accessibilityLabel).toBe("문장이 길어요. 1000자까지 보낼 수 있어요 (지금 1299자)");
     expect(css(screen.getByTestId("rp-input")).maxHeight).toBe(64);
     expect(screen.getByTestId("rp-send").props.accessibilityState.disabled).toBe(true);
     await fireEvent.changeText(screen.getByTestId("rp-input"), "Short now.");
@@ -166,7 +170,8 @@ describe("TASK-086 S08 폰 압축 배치 (852×393 + 키보드)", () => {
     await kb.show();
     expect(compactShown()).toBe(false);
     for (const id of ["rp-turn", "rp-hint", "rp-end", "rp-toggle-input", "rp-send"]) expect(screen.getByTestId(id)).toBeTruthy();
-    expect(css(screen.getByTestId("rp-controls"))).toMatchObject({ maxHeight: "50%", paddingBottom: 0 });
+    expect(css(screen.getByTestId("rp-controls"))).toMatchObject({ flexShrink: 1, paddingBottom: 0 });
+    expect(css(screen.getByTestId("rp-controls"))).not.toHaveProperty("maxHeight");
   });
   it("좌우 안전 영역: 목표 줄·자막 62, 컨트롤 62. 세로는 16·12", async () => {
     for (const [insets, wide, ctl] of [[LAND, 62, 62], [PORT, 16, 12]] as const) {

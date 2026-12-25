@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "steps": [
-    { "id": "review", "nameKo": "복습 워밍업", "whyKo": "지난번에 틀린 표현을 잊기 전에 다시 말해 보면 오래 기억돼요.", "methodName": "간격 반복·청크 (M4·M5)" },
-    { "id": "listen", "nameKo": "모범 대화 듣기", "whyKo": "오늘 장면에서 쓰는 말을 먼저 귀로 익히면 말하기가 쉬워져요.", "methodName": "이해 가능한 입력·청크 (M3·M5)" },
-    { "id": "shadow", "nameKo": "따라 하기", "whyKo": "원어민 문장을 바로 따라 말하고 인식 결과로 틀린 단어를 확인해요.", "methodName": "쉐도잉·ASR 피드백 (M7·M6)" },
-    { "id": "roleplay", "nameKo": "AI 역할극", "whyKo": "목표가 있는 장면 대화에서 배운 표현을 실제로 써 봐요.", "methodName": "과제 중심 역할극·recast (M2·M1)" },
-    { "id": "feedback", "nameKo": "대화 후 피드백", "whyKo": "대화가 끝난 뒤 교정을 보고 직접 다시 말해야 고친 표현이 남아요.", "methodName": "대화 후 교정·다시 말하기 (M1)" },
-    { "id": "wrapup", "nameKo": "마무리", "whyKo": "틀린 표현을 복습 카드로 저장하고 다음 복습일을 확인해요.", "methodName": "간격 반복 (M4)" }
+    { "id": "review", "nameKo": "복습 워밍업", "whyKo": "지난번에 틀린 표현을 잊기 전에 다시 말해 보면 오래 기억돼요.", "methodName": "간격을 두고 반복하기" },
+    { "id": "listen", "nameKo": "모범 대화 듣기", "whyKo": "오늘 장면에서 쓰는 말을 먼저 귀로 익히면 말하기가 쉬워져요.", "methodName": "내 수준에 맞는 영어 듣기" },
+    { "id": "shadow", "nameKo": "따라 하기", "whyKo": "원어민 문장을 바로 따라 말하고 인식 결과로 틀린 단어를 확인해요.", "methodName": "따라 말하기 (쉐도잉)" },
+    { "id": "roleplay", "nameKo": "AI 역할극", "whyKo": "목표가 있는 장면 대화에서 배운 표현을 실제로 써 봐요.", "methodName": "목표가 있는 역할극" },
+    { "id": "feedback", "nameKo": "대화 후 피드백", "whyKo": "대화가 끝난 뒤 교정을 보고 직접 다시 말해야 고친 표현이 남아요.", "methodName": "고친 문장 다시 말하기" },
+    { "id": "wrapup", "nameKo": "마무리", "whyKo": "틀린 표현을 복습 카드로 저장하고 다음 복습일을 확인해요.", "methodName": "복습 날짜 정하기" }
   ],
   "minutes": {
     "BEG": { "review": 2, "listen": 3, "shadow": 4, "roleplay": 3, "feedback": 2, "wrapup": 1 },

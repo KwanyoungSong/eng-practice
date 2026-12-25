@@ -91,10 +91,10 @@ describe("TC-P 피드백 후처리 (REQ-012, PRD §5.3·§6 원칙 9)", () => {
     expect((await call(new FakeProvider([mk(4)]), "/v1/feedback", body())).body.result).toBe("success");
     expect((await call(new FakeProvider([mk(2)]), "/v1/feedback", body())).body.result).toBe("retry");
   });
-  it("TC-P-07 오류: 교정 0개인데 대안 표현이 없으면 502 (retryable)", async () => {
+  it("TC-P-07 교정 0개인데 대안 표현이 없으면 200 과 null (iter-05 §6.3)", async () => {
     const f = await call(new FakeProvider([{ criteria: [], goodPoint: { explanationKo: "x" }, corrections: [] }]), "/v1/feedback", body());
-    expect(f.status).toBe(502);
-    expect(f.body.error).toMatchObject({ code: "UPSTREAM_BAD_OUTPUT", retryable: true });
+    expect(f.status).toBe(200);
+    expect(f.body).toMatchObject({ corrections: [], noCorrectionAlternative: null });
   });
 });
 

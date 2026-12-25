@@ -1,5 +1,6 @@
 // S08 AI 역할극 — 레이아웃과 표시 (턴 루프는 components/useRoleplayLoop)
 // 폰 가로 + 키보드: 자막과 입력 줄만 남기는 압축 배치 (iter-04 ADR-025)
+// iter-05 §4.4: 입력창과 "보내기"는 모든 배치에서 한 줄. 하단 칸은 내용 높이만 쓰고, 모자라면 자막 최소 높이를 남기고 줄어든다
 // 폰: 목표 / 자막(자동 스크롤) / 컨트롤 3단 고정. 태블릿: 왼쪽 자막 + 배너, 오른쪽 힌트·목표 + 하단 컨트롤 (iter-02 §4.1, iter-03 §4.4)
 // (REQ-008, 009, 010, 011, 018, 019, NFR-02, NFR-03, NFR-08)
 import React, { useEffect, useRef, useState } from "react";
@@ -16,6 +17,7 @@ import { Button, H2, KeyboardSafe, P, Screen, theme, TwoPane, useInsets, useLayo
 import { MicPermissionModal } from "../components/MicPermissionModal";
 import { useLesson } from "../components/useLesson";
 import { useKeyboardVisible } from "../components/useKeyboardVisible";
+import { MicButton, MicState } from "../components/MicButton";
 import { ROLEPLAY_TIMING, useRoleplayLoop } from "../components/useRoleplayLoop";
 
 export { ROLEPLAY_TIMING };
@@ -42,7 +44,7 @@ export function RoleplayScreen({ lessonId }: { lessonId: string }) {
   const level = settings.level ?? lesson?.level ?? "INT";
   const conv = useConversationSession();
   const loop = useRoleplayLoop(lesson, level);
-  const { online, thinking, emptyMsg, sayThis, editing } = loop;
+  const { online, thinking, retrying, retryFailures, emptyMsg, sayThis, editing } = loop;
 
   const [inputMode, setInputMode] = useState<"voice" | "text">(settings.inputMode);
   const [aiSubs, setAiSubs] = useState(settings.subtitlesDefault);
@@ -81,7 +83,7 @@ export function RoleplayScreen({ lessonId }: { lessonId: string }) {
   useEffect(() => {
     followEnd.current = true; // 새 줄의 높이는 다음 레이아웃에서 정해진다 → onContentSizeChange 에서 한 번 더
     scroller.current?.scrollToEnd({ animated: true });
-  }, [conv.lines.length, thinking, emptyMsg, showTextSuggest, sayThis, conv.error, layout === "phone" && hints, layout === "phone" && hintLoading, compact]);
+  }, [conv.lines.length, thinking, retrying, emptyMsg, showTextSuggest, sayThis, conv.error, layout === "phone" && hints, layout === "phone" && hintLoading, compact, low]);
   // 키보드 애니메이션이 끝나야 자막 칸의 높이가 정해진다 → 낮은 폰 화면에서는 그때 한 번 더 맨 아래로
   useEffect(() => {
     if (!low) return;
@@ -133,15 +135,17 @@ export function RoleplayScreen({ lessonId }: { lessonId: string }) {
   const busy = conv.status === "sending" || conv.status === "speaking" || listening;
   const dev = __DEV__ ? turnLatency.stats() : null;
 
+  // 압축 배치: 47pt 안에 자막 두 줄. 말한 사람 이름은 숨기고 화면 낭독기 이름에 남긴다 (iter-05 §4.4)
   const lines = conv.lines.map((l, i) => {
     const hidden = l.speaker === "ai" && !aiSubs && !revealed.has(i);
+    const who = l.speaker === "ai" ? sc.aiRole.name : ko.roleplay.you;
     return (
-      <View key={i} testID={`rp-line-${i}`} style={{ alignSelf: l.speaker === "ai" ? "flex-start" : "flex-end", maxWidth: "90%", backgroundColor: l.speaker === "ai" ? "#F1F3F8" : "#EAF0FF", borderRadius: 12, padding: 10 }}>
-        <Text style={{ color: theme.sub, fontSize: 13 }}>{l.speaker === "ai" ? sc.aiRole.name : ko.roleplay.you}</Text>
+      <View key={i} testID={`rp-line-${i}`} style={{ alignSelf: l.speaker === "ai" ? "flex-start" : "flex-end", maxWidth: compact ? "100%" : "90%", backgroundColor: l.speaker === "ai" ? "#F1F3F8" : "#EAF0FF", borderRadius: 12, paddingHorizontal: 10, paddingVertical: compact ? 2 : 10 }}>
+        {!compact && <Text style={{ color: theme.sub, fontSize: 13 }}>{who}</Text>}
         {hidden ? (
           <Button kind="secondary" testID={`rp-reveal-${i}`} label={ko.roleplay.subtitlesShow} onPress={() => { followEnd.current = false; setRevealed(new Set(revealed).add(i)); }} />
         ) : (
-          <Text testID={`rp-text-${i}`} style={{ fontSize: 17 }}>{l.text}</Text>
+          <Text testID={`rp-text-${i}`} accessibilityLabel={compact ? `${who}: ${l.text}` : undefined} style={compact ? { fontSize: 15, lineHeight: 19 } : { fontSize: 17 }}>{l.text}</Text>
         )}
       </View>
     );
@@ -149,13 +153,16 @@ export function RoleplayScreen({ lessonId }: { lessonId: string }) {
 
   const banners = (
     <View style={{ gap: 6 }}>
-      {thinking && <P testID="rp-thinking">{ko.roleplay.thinking}</P>}
+      {thinking ? <P testID="rp-thinking">{ko.roleplay.thinking}</P> : retrying ? <P testID="rp-retrying">{ko.roleplay.retrying}</P> : null}
       {emptyMsg && <P testID="rp-empty" style={{ color: theme.retry }}>{ko.roleplay.sayAgain}</P>}
       {showTextSuggest && <P testID="rp-text-suggest" style={{ color: theme.almost }}>{ko.roleplay.clarifyText}</P>}
       {sayThis && level === "BEG" && <P testID="rp-saythis">{ko.roleplay.sayThis(sayThis)}</P>}
       {conv.status === "error" && conv.error && (
-        <View testID={`rp-error-${conv.error.code}`} style={{ gap: 6, borderWidth: 1, borderColor: theme.retry, borderRadius: 10, padding: 10 }}>
-          <P style={{ color: theme.retry }}>{conv.error.message}</P>
+        <View testID={`rp-error-${conv.error.code}`} style={{ gap: 6, borderWidth: 1, borderColor: theme.retry, borderRadius: 10, padding: low ? 6 : 10, ...(low ? { flexDirection: "row", alignItems: "center" } : {}) }}>
+          <View style={low ? { flex: 1 } : null}>
+            {retryFailures > 0 && <P testID="rp-retry-failed" style={{ color: theme.retry }}>{ko.roleplay.retryFailed(retryFailures)}</P>}
+            <P style={{ color: theme.retry }}>{conv.error.message}</P>
+          </View>
           {conv.error.retryable && <Button testID="rp-retry" label={ko.common.retry} onPress={loop.retry} />}
         </View>
       )}
@@ -178,8 +185,10 @@ export function RoleplayScreen({ lessonId }: { lessonId: string }) {
     </>
   );
 
-  const sendButton = <Button testID="rp-send" label={ko.roleplay.send} disabled={busy || conv.status === "error" || loop.tooLong} onPress={loop.sendText} />;
-  const cancelButton = editing && <Button kind="secondary" testID="rp-edit-cancel" label={ko.common.cancel} onPress={loop.cancelEdit} />;
+  const chars = loop.draft.trim().length;
+  const tooLongText = ko.roleplay.tooLong(MAX_USER_TEXT, chars);
+  const short = low && { minHeight: 44 };
+  const micState: MicState = loop.micChecking ? "checking" : listening ? (loop.stopping ? "waiting" : "listening") : busy || conv.status === "error" ? "disabled" : loop.micBlocked ? "unavailable" : "idle";
   const controls = !started ? (
     <View style={{ gap: 6 }}>
       <Button testID="rp-start" label={online ? ko.common.start : ko.roleplay.startNeedsNet} disabled={!online} onPress={loop.start} />
@@ -195,40 +204,29 @@ export function RoleplayScreen({ lessonId }: { lessonId: string }) {
     // 배치가 바뀌어도 rp-input 을 다시 만들지 않는다 (포커스를 잃으면 키보드가 닫혀 배치가 되풀이해 바뀐다).
     // 숨기는 형제는 {!compact && …} 로 자리를 남기고, 입력창은 늘 같은 부모의 첫 번째 자식이다.
     <View style={{ gap: compact ? 4 : 8 }}>
-      {!compact && loop.canEdit && <Button kind="secondary" testID="rp-edit" label={ko.roleplay.edit} onPress={loop.edit} />}
       {(inputMode === "text" || editing) && (
-        <View style={{ gap: compact ? 4 : 6 }}>
-          {loop.tooLong && <P testID="rp-too-long" style={{ color: theme.retry }}>{ko.roleplay.tooLong(MAX_USER_TEXT, loop.draft.trim().length)}</P>}
-          <View style={compact ? { flexDirection: "row", alignItems: "center", gap: 8 } : { gap: 6 }}>
+        <View style={{ gap: 6 }}>
+          {!compact && loop.tooLong && <P testID="rp-too-long" style={{ color: theme.retry }}>{tooLongText}</P>}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <TextInput testID="rp-input" value={loop.draft} onChangeText={loop.setDraft} placeholder={ko.roleplay.placeholder} autoCapitalize="sentences" multiline={editing}
               onFocus={() => layout === "phone" && setGoalOpen(false)}
-              style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, minHeight: 48, fontSize: 16, ...(compact ? { flex: 1 } : {}), ...(editing ? { maxHeight: compact ? 64 : 120 } : {}) }} />
-            {compact ? (
-              <>
-                {sendButton}
-                {cancelButton}
-                <Button kind="secondary" testID="rp-kb-hide" label={ko.roleplay.hideKeyboard} onPress={() => Keyboard.dismiss()} />
-              </>
-            ) : (
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                {sendButton}
-                {cancelButton}
-              </View>
-            )}
+              style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, minHeight: 48, fontSize: 16, ...(editing ? { maxHeight: compact ? 64 : 120 } : {}) }} />
+            {compact && loop.tooLong && <Text testID="rp-too-long" accessibilityLabel={tooLongText} style={{ color: theme.retry, fontSize: 13 }}>{ko.roleplay.tooLongShort(MAX_USER_TEXT, chars)}</Text>}
+            <Button testID="rp-send" label={ko.roleplay.send} disabled={busy || conv.status === "error" || loop.tooLong || chars === 0} onPress={loop.sendText} />
+            {editing && <Button kind="secondary" testID="rp-edit-cancel" label={ko.common.cancel} onPress={loop.cancelEdit} />}
+            {compact && <Button kind="secondary" testID="rp-kb-hide" label={ko.roleplay.hideKeyboard} onPress={() => Keyboard.dismiss()} />}
           </View>
         </View>
       )}
       {!compact && (
-        <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-          {inputMode === "voice" && !editing && (
-            <Button testID="rp-mic" label={listening ? ko.roleplay.speakDone : ko.roleplay.speak} disabled={!listening && (busy || conv.status === "error")}
-              onPress={listening ? loop.stopListening : loop.listen} />
-          )}
-          <Button kind="secondary" testID="rp-toggle-input" label={inputMode === "voice" ? ko.roleplay.keyboard : ko.roleplay.voice} disabled={listening}
+        <View testID="rp-buttons" style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          {inputMode === "voice" && !editing && <MicButton testID="rp-mic" state={micState} size={low ? 48 : 56} onPress={listening ? loop.stopListening : () => void loop.listen()} />}
+          {loop.canEdit && <Button kind="secondary" testID="rp-edit" label={ko.roleplay.edit} onPress={loop.edit} style={short} />}
+          <Button kind="secondary" testID="rp-toggle-input" label={inputMode === "voice" ? ko.roleplay.keyboard : ko.roleplay.voice} disabled={listening || loop.micChecking} style={short}
             onPress={() => setInputMode(inputMode === "voice" ? "text" : "voice")} />
-          <Button kind="secondary" testID="rp-hint" label={ko.roleplay.hint} onPress={hint} disabled={conv.status === "sending" || hintLoading} />
-          <Button kind="secondary" testID="rp-subs" label={aiSubs ? ko.roleplay.subtitlesHide : ko.roleplay.subtitlesShow} onPress={() => setAiSubs(!aiSubs)} />
-          <Button kind="secondary" testID="rp-end" label={ko.roleplay.end} onPress={() => loop.end("user_end")} />
+          <Button kind="secondary" testID="rp-hint" label={ko.roleplay.hint} onPress={hint} disabled={conv.status === "sending" || hintLoading} style={short} />
+          <Button kind="secondary" testID="rp-subs" label={aiSubs ? ko.roleplay.subtitlesHide : ko.roleplay.subtitlesShow} onPress={() => setAiSubs(!aiSubs)} style={short} />
+          <Button kind="secondary" testID="rp-end" label={ko.roleplay.end} onPress={() => loop.end("user_end")} style={short} />
         </View>
       )}
     </View>
@@ -242,15 +240,16 @@ export function RoleplayScreen({ lessonId }: { lessonId: string }) {
   );
 
   const side = (min: number) => ({ paddingLeft: Math.max(min, insets.left), paddingRight: Math.max(min, insets.right) });
+  // 압축 배치의 칸은 약 47pt: 한 줄짜리 자막 2개(글자 19 + 여백 2·2)가 온전히 보이려면 사이를 띄울 수 없다
   const transcript = (extra: React.ReactNode) => (
-    <ScrollView ref={scroller} testID="rp-transcript" style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 16, ...side(16), gap: 8 }} keyboardShouldPersistTaps="handled" onContentSizeChange={onContentSizeChange}>
+    <ScrollView ref={scroller} testID="rp-transcript" style={{ flex: 1, minHeight: compact ? 0 : low ? 64 : 96 }} contentContainerStyle={{ paddingVertical: compact ? 2 : low ? 8 : 16, ...side(16), gap: compact ? 0 : 8 }} keyboardShouldPersistTaps="handled" onContentSizeChange={onContentSizeChange}>
       {lines}
       {extra}
     </ScrollView>
   );
   const bottom = (
-    <View testID="rp-controls" style={{ maxHeight: compact ? "100%" : "50%", ...(compact ? { flexShrink: 1 } : {}), paddingBottom: keyboard ? 0 : insets.bottom, borderTopWidth: 1, borderColor: theme.border }}>
-      <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingVertical: compact ? 6 : 12, ...side(12), gap: 8 }} keyboardShouldPersistTaps="handled">
+    <View testID="rp-controls" style={{ flexShrink: 1, paddingBottom: keyboard ? 0 : insets.bottom, borderTopWidth: 1, borderColor: theme.border }}>
+      <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ paddingVertical: compact ? 4 : low ? 8 : 12, ...side(12), gap: 8 }} keyboardShouldPersistTaps="handled">
         {controls}
         {!compact && devLine}
       </ScrollView>
@@ -280,7 +279,7 @@ export function RoleplayScreen({ lessonId }: { lessonId: string }) {
     );
   const right = (
     <View style={{ flex: 1 }}>
-      <ScrollView ref={rightScroller} testID="rp-side" style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 16, ...side(16), gap: 12 }} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={rightScroller} testID="rp-side" style={{ flex: 1, minHeight: 96 }} contentContainerStyle={{ paddingVertical: 16, ...side(16), gap: 12 }} keyboardShouldPersistTaps="handled">
         {hintPanel}
         <H2>{ko.roleplay.goal}</H2>
         {sc.goalStepsKo.map((g, i) => <P key={i}>{`${i + 1}. ${g}`}</P>)}

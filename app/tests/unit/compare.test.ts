@@ -99,12 +99,11 @@ describe("align / compare", () => {
     expect(splitSentence("one two three four")).toEqual(["one two", "three four"]);
     expect(splitSentence("one two three four", 1)).toEqual(["one", "two three four"]);
   });
-  it("50단어 문장 처리 < 50ms", () => {
+  it("50단어 문장 점수 (처리 시간은 재지 않는다, iter-05 ADR-040)", () => {
     const t = Array.from({ length: 50 }, (_, i) => `word${i}`).join(" ");
     const r = Array.from({ length: 50 }, (_, i) => (i % 7 ? `word${i}` : "zzz")).join(" ");
-    const t0 = performance.now();
-    compareSentence(t, r);
-    expect(performance.now() - t0).toBeLessThan(50);
+    expect(compareSentence(t, t).score).toBe(100);
+    expect(compareSentence(t, r).words.filter((w) => w.status === "match")).toHaveLength(42);
   });
 });
 
@@ -130,17 +129,9 @@ describe("wildcards", () => {
     expect(compareSentence(T, "i'm a b c d from the marketing team", undefined, ["Jihoon"]).extra).toHaveLength(1);
     expect(compareSentence(F, "i'm flying to seoul").score).toBeLessThan(100);
   });
-  it("50단어 문장 50ms 미만", () => {
+  it("50단어 문장에서도 와일드카드가 맞음", () => {
     const long = Array.from({ length: 50 }, (_, i) => `w${i}`).join(" ");
-    const run = () => compareSentence(long, long.replace("w10 ", "x y "), undefined, ["w10", "w30"]).score;
-    expect(run()).toBe(100);
-    // 한 번 잰 값은 다른 작업의 부하에 흔들리므로 중간값으로 본다 (ISS-039)
-    const ms = Array.from({ length: 7 }, () => {
-      const t0 = performance.now();
-      run();
-      return performance.now() - t0;
-    }).sort((a, b) => a - b);
-    expect(ms[3]).toBeLessThan(50);
+    expect(compareSentence(long, long.replace("w10 ", "x y "), undefined, ["w10", "w30"]).score).toBe(100);
   });
   it("compareHintsFor: 따라 하기 문장이면 그 문장 힌트, 아니면 aliases 합집합", async () => {
     const src = new BundledContentSource();

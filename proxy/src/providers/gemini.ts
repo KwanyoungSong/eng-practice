@@ -18,11 +18,33 @@ export class GeminiProvider implements LlmProvider {
   constructor(private apiKey: string, private fetchFn: FetchFn = (i, init) => fetch(i, init)) {}
 
   async generateJson<T>(req: GenerateRequest): Promise<T> {
+    const { status, ok, raw } = await this.send(req);
+    let body: any = null;
+    try {
+      body = JSON.parse(raw);
+    } catch {
+      // 아래에서 상태별로 처리
+    }
+    if (status === 429) {
+      const c = classify429(body);
+      throw new ProviderError(c.code, undefined, c.retryAfterSec, 429);
+    }
+    if (!ok) throw new ProviderError("UPSTREAM_ERROR", `status ${status}`, undefined, status);
+    const text = body?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text ?? "").join("");
+    if (!text) throw new ProviderError("UPSTREAM_BAD_OUTPUT", "empty candidate");
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      throw new ProviderError("UPSTREAM_BAD_OUTPUT", "invalid json");
+    }
+  }
+
+  /** 제한 시간은 본문을 다 받을 때까지 적용한다 (iter-05 §6.1 전체 상한) */
+  private async send(req: GenerateRequest): Promise<{ status: number; ok: boolean; raw: string }> {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), req.timeoutMs);
-    let res: Response;
     try {
-      res = await this.fetchFn(`${GEMINI_BASE}/models/${encodeURIComponent(req.model)}:generateContent`, {
+      const res = await this.fetchFn(`${GEMINI_BASE}/models/${encodeURIComponent(req.model)}:generateContent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": this.apiKey },
         body: JSON.stringify({
@@ -32,24 +54,12 @@ export class GeminiProvider implements LlmProvider {
         }),
         signal: ctrl.signal,
       });
-    } catch (e) {
+      return { status: res.status, ok: res.ok, raw: await res.text() };
+    } catch {
       if (ctrl.signal.aborted) throw new ProviderError("UPSTREAM_TIMEOUT");
       throw new ProviderError("UPSTREAM_ERROR", "network");
     } finally {
       clearTimeout(timer);
-    }
-    if (res.status === 429) {
-      const c = classify429(await res.json().catch(() => null));
-      throw new ProviderError(c.code, undefined, c.retryAfterSec);
-    }
-    if (!res.ok) throw new ProviderError("UPSTREAM_ERROR", `status ${res.status}`);
-    const body = (await res.json().catch(() => null)) as any;
-    const text = body?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text ?? "").join("");
-    if (!text) throw new ProviderError("UPSTREAM_BAD_OUTPUT", "empty candidate");
-    try {
-      return JSON.parse(text) as T;
-    } catch {
-      throw new ProviderError("UPSTREAM_BAD_OUTPUT", "invalid json");
     }
   }
 }

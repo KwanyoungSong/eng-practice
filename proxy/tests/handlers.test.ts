@@ -19,7 +19,7 @@ describe("POST /v1/chat/turn", () => {
     expect(r.status).toBe(200);
     expect(r.body).toEqual(reply("You'd like to change rooms? Sure, may I ask why?"));
     expect(fake.calls[0].model).toBe("turn-model");
-    expect(fake.calls[0].timeoutMs).toBe(8000);
+    expect(fake.calls[0].timeoutMs).toBe(5000);
     expect(r.headers.get("X-Prompt-Version")).toBeTruthy();
   });
   it("turnIndex = maxTurns: 마무리 지시 + shouldEnd true", async () => {
@@ -53,7 +53,8 @@ describe("POST /v1/chat/turn", () => {
     ["UPSTREAM_ERROR", 502, true],
     ["UPSTREAM_TIMEOUT", 504, true],
   ] as const)("오류 전파 %s → %i", async (code, status, retryable) => {
-    const r = await call(new FakeProvider([new ProviderError(code, undefined, code === "RATE_LIMITED" ? 20 : undefined)]), "/v1/chat/turn", turnBody());
+    const err = new ProviderError(code, undefined, code === "RATE_LIMITED" ? 20 : undefined);
+    const r = await call(new FakeProvider([err, err]), "/v1/chat/turn", turnBody());
     expect(r.status).toBe(status);
     expect(r.body.error.code).toBe(code);
     expect(r.body.error.retryable).toBe(retryable);
@@ -113,7 +114,7 @@ describe("POST /v1/feedback", () => {
     expect(r.body.corrections.map((c: any) => c.original)).toEqual(["I want change room.", "Air conditioner is not work.", "Hi, I'm in room 512."]);
     expect(r.body.result).toBe("almost");
     expect(fake.calls[0].model).toBe("fb-model");
-    expect(fake.calls[0].timeoutMs).toBe(15000);
+    expect(fake.calls[0].timeoutMs).toBe(9000);
   });
   it("criteria 개수 → result (4 success / 3 almost / 2 retry), LLM 의 result 값은 무시", () => {
     const j = SCENARIO.judgement;
@@ -129,13 +130,13 @@ describe("POST /v1/feedback", () => {
     expect(out.criteria.map((c) => c.id)).toEqual(["C1", "C2", "C3", "C4"]); // 누락 조건은 미달성
     expect(out.goodPoint.quote).toBeNull();
   });
-  it("교정 0개 + 대안 → 200, 대안 누락 → 502", async () => {
+  it("교정 0개 + 대안 → 200, 대안 누락 → 200 과 null (iter-05 §6.3)", async () => {
     const alt = { en: "Would it be possible to switch rooms?", explanationKo: "요청형" };
     const ok = await call(new FakeProvider([raw({ corrections: [], noCorrectionAlternative: alt })]), "/v1/feedback", body);
     expect(ok.status).toBe(200);
     expect(ok.body.noCorrectionAlternative).toEqual(alt);
     const bad = await call(new FakeProvider([raw({ corrections: [corr("never said")], noCorrectionAlternative: null })]), "/v1/feedback", body);
-    expect(bad.status).toBe(502);
-    expect(bad.body.error.code).toBe("UPSTREAM_BAD_OUTPUT");
+    expect(bad.status).toBe(200);
+    expect(bad.body).toMatchObject({ corrections: [], noCorrectionAlternative: null });
   });
 });

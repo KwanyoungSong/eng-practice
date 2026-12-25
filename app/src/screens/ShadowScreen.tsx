@@ -16,6 +16,7 @@ import { WordDiff } from "../components/WordDiff";
 import { MicPermissionModal } from "../components/MicPermissionModal";
 import { useLesson } from "../components/useLesson";
 import { useMicCheck } from "../components/useMicCheck";
+import { MicButton } from "../components/MicButton";
 
 export function ShadowScreen({ lessonId }: { lessonId: string }) {
   const s = useServices();
@@ -25,7 +26,7 @@ export function ShadowScreen({ lessonId }: { lessonId: string }) {
   const sess = useLessonSession();
   const mic = useMicCheck();
   const [idx, setIdx] = useState(0);
-  const [phase, setPhase] = useState<"ready" | "recording" | "result" | "empty">("ready");
+  const [phase, setPhase] = useState<"ready" | "recording" | "stopping" | "result" | "empty">("ready");
   const [result, setResult] = useState<CompareResult | null>(null);
   const [lastUri, setLastUri] = useState<string | null>(null);
   const [secs, setSecs] = useState(0);
@@ -80,7 +81,12 @@ export function ShadowScreen({ lessonId }: { lessonId: string }) {
       { persist, outputDirectory: s.recordings.dirUri(), contextualStrings: [item.en] },
     );
   };
-  const stopRec = () => handle.current?.stop();
+  const recording = phase === "recording" || phase === "stopping";
+  const stopRec = () => {
+    clearInterval(timer.current);
+    setPhase("stopping");
+    handle.current?.stop(); // 결과는 onFinal 로 온다
+  };
   /** 다른 문장·다음 단계로 이동: 녹음 중이면 버리고(결과 표시·저장 없음) 재생도 멈춘다 */
   const discard = () => {
     mic.cancel();
@@ -97,7 +103,7 @@ export function ShadowScreen({ lessonId }: { lessonId: string }) {
   };
   const finish = () => {
     discard();
-    setPhase((p) => (p === "recording" ? "ready" : p));
+    setPhase((p) => (p === "recording" || p === "stopping" ? "ready" : p));
     sess.setStep("roleplay");
     s.nav.push(routeForStep(lessonId, "roleplay"));
   };
@@ -111,13 +117,14 @@ export function ShadowScreen({ lessonId }: { lessonId: string }) {
       <P testID="shadow-ko" style={{ color: theme.sub }}>{item.ko}</P>
       <P testID="shadow-tip">💡 {item.tipKo}</P>
       <SpeedToggle />
-      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-        <Button kind="secondary" testID="shadow-listen" label={phase === "result" ? ko.shadow.listenAgain : ko.shadow.listen} disabled={phase === "recording"} onPress={speak} />
-        {phase === "recording" ? (
-          <Button testID="shadow-stop" label={`${ko.shadow.stop} (${ko.shadow.recording(secs)})`} onPress={stopRec} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <Button kind="secondary" testID="shadow-listen" label={phase === "result" ? ko.shadow.listenAgain : ko.shadow.listen} disabled={recording} onPress={speak} />
+        {recording ? (
+          <MicButton testID="shadow-stop" state={phase === "stopping" ? "waiting" : "listening"} onPress={stopRec} />
         ) : (
-          <Button testID="shadow-record" label={mic.state === "checking" ? ko.mic.checking : phase === "result" ? ko.shadow.retry : ko.shadow.record} disabled={mic.state === "checking"} onPress={() => mic.run(record)} />
+          <MicButton testID="shadow-record" state={mic.button} onPress={() => mic.run(record)} />
         )}
+        {phase === "recording" && <P testID="shadow-secs" style={{ color: theme.sub }}>{ko.shadow.seconds(secs)}</P>}
       </View>
       {phase === "empty" && <P testID="shadow-empty" style={{ color: theme.retry }}>{ko.shadow.sayAgain}</P>}
       {phase === "result" && result && (
@@ -139,7 +146,7 @@ export function ShadowScreen({ lessonId }: { lessonId: string }) {
         <Button kind="secondary" testID="shadow-next" label={ko.shadow.next} onPress={() => go(idx + 1)} />
       ) : null}
       <Button testID="shadow-finish" label={ko.shadow.finish} onPress={finish} />
-      <MicPermissionModal issue={phase !== "recording" ? mic.issue : null} onClose={mic.close} onOpenSettings={s.openSettings} />
+      <MicPermissionModal issue={!recording ? mic.issue : null} onClose={mic.close} onOpenSettings={s.openSettings} />
     </Screen>
   );
   if (layout === "phone") return card;

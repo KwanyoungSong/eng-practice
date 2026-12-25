@@ -3,15 +3,13 @@ import React, { useMemo, useState } from "react";
 import { View } from "react-native";
 import { ko } from "../i18n/ko";
 import { useServices } from "../services/context";
-import { useSettingsStore } from "../state/settingsStore";
+import { finishSetup } from "../services/finishSetup";
 import { Answers, recommendLevel } from "../lib/diagnosis";
 import { Button, H1, H2, P, Screen, TwoPane, useLayout } from "../components/ui";
 
 export function DiagnosisScreen() {
   const s = useServices();
   const layout = useLayout();
-  const setLevel = useSettingsStore((x) => x.setLevel);
-  const update = useSettingsStore((x) => x.update);
   const items = s.diagnosis.items;
   const [answers, setAnswers] = useState<Answers>({});
   const idx = Object.keys(answers).length;
@@ -19,12 +17,6 @@ export function DiagnosisScreen() {
   const rec = useMemo(() => (done ? recommendLevel(items, answers) : null), [done, items, answers]);
 
   const answer = (v: boolean) => setAnswers((a) => ({ ...a, [items[idx].id]: v }));
-  const startWith = async () => {
-    if (!rec) return;
-    await setLevel(s.repos.settings, rec.level);
-    await update(s.repos.settings, "onboarded", true);
-    s.nav.replace("/");
-  };
 
   const list = (
     <View style={{ padding: 16, gap: 4 }}>
@@ -57,7 +49,7 @@ export function DiagnosisScreen() {
                 “{e.ko}” — {e.en}
               </P>
             ))}
-            <Button label={ko.diagnosis.startWith} onPress={startWith} />
+            <Button label={ko.diagnosis.startWith} onPress={() => finishSetup(s, rec.level)} />
             <Button kind="secondary" label={ko.diagnosis.chooseOther} onPress={() => s.nav.push(`/level?recommended=${rec.level}`)} />
           </>
         )

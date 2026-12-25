@@ -1,4 +1,4 @@
-// 루트 레이아웃: 서비스 조립·설정 로드·첫 실행 게이트(onboarded=false → /onboarding)·백그라운드 시간 제외
+// 루트 레이아웃: 서비스 조립·설정 로드·첫 실행 게이트(onboarded=false → /onboarding → /tutorial)·백그라운드 시간 제외
 import React, { useEffect, useMemo, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { Stack, useRouter, useSegments } from "expo-router";
@@ -44,8 +44,10 @@ export default function RootLayout() {
       void useSettingsStore.getState().load(services.repos.settings);
       return;
     }
-    const inSetup = ["onboarding", "diagnosis", "level"].includes(String(segments[0] ?? ""));
-    if (needsOnboarding(settings) && !inSetup) router.replace("/onboarding");
+    const inSetup = ["onboarding", "diagnosis", "level", "tutorial"].includes(String(segments[0] ?? ""));
+    if (inSetup) return;
+    if (needsOnboarding(settings)) router.replace("/onboarding");
+    else if (settings.tutorialPending) router.replace("/tutorial");
   }, [services, loaded, settings, segments, router]);
 
   if (failed) return <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}><Text>{ko.errors.INTERNAL}</Text></View>;
@@ -59,6 +61,7 @@ export default function RootLayout() {
         <Stack.Screen name="onboarding" options={{ title: ko.titles.onboarding, headerBackVisible: false }} />
         <Stack.Screen name="diagnosis" options={{ title: ko.titles.diagnosis }} />
         <Stack.Screen name="level" options={{ title: ko.titles.level }} />
+        <Stack.Screen name="tutorial" options={{ title: ko.titles.tutorial }} />
         <Stack.Screen name="review/index" options={{ title: ko.titles.review }} />
         <Stack.Screen name="review/cards" options={{ title: ko.titles.reviewCards }} />
         <Stack.Screen name="progress/index" options={{ title: ko.titles.progress }} />

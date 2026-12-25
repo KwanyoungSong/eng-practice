@@ -20,7 +20,7 @@ const deferred = () => { let resolve!: (v: any) => void; const p = new Promise<a
 const boom = async () => { throw new Error("native"); };
 type M = Awaited<ReturnType<typeof makeServices>>;
 
-describe.each([["S07", "shadow-record", "말하기"], ["S10", "review-speak", "영어로 말하기"]])("TASK-088 %s 마이크 확인", (which, btn, label) => {
+describe.each([["S07", "shadow-record", "말하기"], ["S10", "review-speak", "말하기"]])("TASK-088 %s 마이크 확인", (which, btn, label) => {
   async function open(prepare: (m: M) => void = () => {}) {
     const m = await makeServices({ today: () => "2026-12-25" });
     await m.s.repos.settings.setLevel("INT");
@@ -33,13 +33,15 @@ describe.each([["S07", "shadow-record", "말하기"], ["S10", "review-speak", "�
     return m;
   }
   const b = () => screen.getByTestId(btn).props;
-  const checking = { accessibilityLabel: "마이크 확인 중…", accessibilityState: { disabled: true } };
+  const checking = { accessibilityLabel: "마이크 확인 중", accessibilityState: { disabled: true, busy: true } };
   const ready = { accessibilityLabel: label, accessibilityState: { disabled: false } };
+  const blocked = { accessibilityLabel: "마이크를 쓸 수 없음", accessibilityState: { disabled: false } };
 
   it("확인 중에는 비활성과 '마이크 확인 중…', 끝나면 바로 듣기", async () => {
     const d = deferred();
     const m = await open((x) => (x.stt.permission = () => d.p));
     expect(b()).toMatchObject(checking);
+    expect(text(`${btn}-status`)).toBe("마이크 확인 중…");
     await press(btn);
     expect(m.stt.listening).toBe(false);
     await act(async () => d.resolve("granted"));
@@ -52,7 +54,7 @@ describe.each([["S07", "shadow-record", "말하기"], ["S10", "review-speak", "�
     const granted = async () => "granted" as const;
     const m = await open((x) => (x.stt.permission = boom));
     expect(screen.queryByTestId(/^mic-modal-/)).toBeNull();
-    expect(b()).toMatchObject(ready);
+    expect(b()).toMatchObject(blocked);
     m.stt.permission = granted;
     await press(btn);
     await act(async () => {});
@@ -121,7 +123,7 @@ describe.each([["S07", "shadow-record", "말하기"], ["S10", "review-speak", "�
       await act(async () => d.resolve(result));
       expect(m.stt.listening).toBe(false);
       expect(screen.queryByTestId(/^mic-modal-/)).toBeNull();
-      expect(b()).toMatchObject(ready);
+      expect(b()).toMatchObject(result === "granted" ? ready : blocked);
     });
 });
 
@@ -150,13 +152,13 @@ describe.each([["폰", 390, 844], ["태블릿", 1180, 820]])("TASK-089 S09 다�
     const d = deferred();
     m.stt.permission = () => d.p;
     await press("fb-say-0");
-    expect(text("fb-say-status-0")).toBe("마이크 확인 중…");
+    expect(text("fb-say-0-status")).toBe("마이크 확인 중…");
     expect([has("fb-say-stop-0"), has("fb-say-cancel-0"), answerShown()]).toEqual([false, true, false]);
     const stop = jest.fn();
     const listen = m.stt.listen.bind(m.stt);
     m.stt.listen = (a, o) => ({ ...listen(a, o), stop });
     await act(async () => d.resolve("granted"));
-    expect(text("fb-say-status-0")).toBe("듣는 중…");
+    expect(text("fb-say-stop-0-status")).toBe("듣는 중…");
     expect(answerShown()).toBe(false);
     expect(screen.getByTestId("fb-say-stop-0").props.accessibilityLabel).toBe("다 말했어요");
     await press("fb-say-stop-0");

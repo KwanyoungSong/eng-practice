@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-25.3",
+  "version": "2026-12-25.4",
   "source": "loop/iter-01/20-prd.md §6 AI 튜터 대화 원칙 (레벨별) + 공통 원칙 1~9",
   "levels": {
     "BEG": {
@@ -22,7 +22,7 @@
       "maxWordsPerTurn": 40,
       "questionStyle": "Ask open questions and ask for reasons (for example: \"Why's that?\").",
       "obstacles": "Add one small obstacle to the scene, as described in the scene rules.",
-      "recastPolicy": "During the conversation, recast the most important error, at most one per turn.",
+      "recastPolicy": "Whenever the user's last message has a grammar or word error, recast the most important one, every time, even if the meaning is clear. At most one recast per turn.",
       "koreanPolicy": "If the user speaks Korean, stay in your role and reply in English only. Set \"sayThis\" to null.",
       "ttsDefaultRate": 1.0
     },
@@ -60,6 +60,7 @@
     "rules": [
       "Do not correct words that look like speech-recognition mistakes (the context shows the user probably said something else).",
       "Give at most 3 corrections, chosen in priority order.",
+      "Never give a correction that only changes capitalization or punctuation.",
       "\"original\" must be copied exactly from the numbered list of the user's utterances. \"quote\" fields must also be copied from that list, or be null.",
       "\"original\" must be a complete sentence or phrase the user said (at least 3 words, or the whole utterance), not a single word.",
       "If there is nothing to correct, return an empty corrections array and fill \"noCorrectionAlternative\" with one more advanced alternative expression.",

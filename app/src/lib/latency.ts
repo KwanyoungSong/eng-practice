@@ -14,10 +14,20 @@ export function p90(xs: number[]): number | null {
 
 export class LatencyRecorder {
   private start: number | null = null;
+  /** 일부러 둔 시간 (대화 간격). 잰 값에서 뺀다 (iter-05 §4.5) */
+  private excluded = 0;
   readonly samples: number[] = [];
   constructor(private now: () => number = () => Date.now()) {}
+  /** 앱의 시계에 맞춘다 */
+  useClock(now: () => number) {
+    this.now = now;
+  }
   speechEnd() {
     this.start = this.now();
+    this.excluded = 0;
+  }
+  exclude(ms: number) {
+    this.excluded += ms;
   }
   /** 재지 않을 턴 (텍스트·고친 발화·오류·끝내기) */
   cancel() {
@@ -28,7 +38,7 @@ export class LatencyRecorder {
   }
   ttsStart() {
     if (this.start === null) return;
-    this.samples.push(this.now() - this.start);
+    this.samples.push(this.now() - this.start - this.excluded);
     this.start = null;
   }
   stats() {

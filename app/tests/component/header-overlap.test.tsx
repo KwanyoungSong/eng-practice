@@ -17,7 +17,7 @@ jest.mock("expo-glass-effect", () => ({
 }));
 
 const ROUTES = [
-  "/", "/onboarding", "/diagnosis", "/level", "/settings", "/review", "/review/cards", "/progress", "/progress/conversation/x",
+  "/", "/onboarding", "/diagnosis", "/level", "/tutorial", "/tutorial?from=settings", "/settings", "/review", "/review/cards", "/progress", "/progress/conversation/x",
   "/lesson/INT-TRV-01", "/lesson/INT-TRV-01/listen", "/lesson/INT-TRV-01/shadow",
   "/lesson/INT-TRV-01/roleplay", "/lesson/INT-TRV-01/feedback", "/lesson/INT-TRV-01/done",
 ];

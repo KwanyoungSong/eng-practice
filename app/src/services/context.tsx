@@ -7,6 +7,7 @@ import type { Diagnosis, Routine } from "../content/schema";
 import type { SttEngine, TtsEngine } from "./speech";
 import type { TutorApiClient } from "./tutorApi";
 import type { Entitlements } from "./entitlements";
+import type { Clock } from "./clock";
 
 export interface Nav {
   push(path: string): void;
@@ -39,6 +40,8 @@ export interface AppServices {
   openSettings(): void;
   nav: Nav;
   today(): string;
+  clock: Clock;
+  /** clock.now() 와 같다 */
   now(): number;
 }
 

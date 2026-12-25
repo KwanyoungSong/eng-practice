@@ -1,13 +1,16 @@
 // Gemini responseSchema (OpenAPI 부분집합)
 export const TURN_SCHEMA = {
   type: "OBJECT",
+  // recast 를 먼저 쓰게 해서 답에 넣을 표현을 정하고 시작한다 (iter-05 ADR-037). 앱에는 보내지 않는다
   properties: {
+    recast: { type: "STRING", nullable: true },
     reply: { type: "STRING" },
     shouldEnd: { type: "BOOLEAN" },
     clarification: { type: "BOOLEAN" },
     sayThis: { type: "STRING", nullable: true },
   },
-  required: ["reply", "shouldEnd", "clarification", "sayThis"],
+  required: ["recast", "reply", "shouldEnd", "clarification", "sayThis"],
+  propertyOrdering: ["recast", "reply", "shouldEnd", "clarification", "sayThis"],
 } as const;
 
 export const HINT_SCHEMA = {

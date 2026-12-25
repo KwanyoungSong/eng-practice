@@ -60,11 +60,12 @@ describe("TC-008-4x 폰 압축 배치로 대화하기 (ISS-011, REQ-008·009·01
     for (let i = 1; i <= 3; i++) {
       expect([has("rp-kb-hide"), has("rp-input"), has("rp-send")]).toEqual([true, true, true]);
       await type(`Line ${i}.`);
+      expect(disabled("rp-send")).toBe(false);
       await press("rp-send");
       expect(m.api.turn).toHaveBeenCalledTimes(i);
       expect(disabled("rp-send")).toBe(true); // AI가 말하는 동안
       await act(async () => m.tts.finish());
-      expect(disabled("rp-send")).toBe(false);
+      expect(disabled("rp-send")).toBe(true); // 빈 입력은 보낼 수 없다 (iter-05 ISS-068)
     }
     expect(S().turns).toBe(3);
   });

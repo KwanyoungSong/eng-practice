@@ -41,9 +41,11 @@ describe("TC-P-40 끝내는 응답의 물음표 (ISS-041)", () => {
 
 describe("TC-P-41 Gemini 503 (REQ-019, ISS-056)", () => {
   it("503 → 502 UPSTREAM_ERROR, 앱이 다시 시도할 수 있음(retryable)", async () => {
-    const provider = () => new GeminiProvider("K", async () => new Response(JSON.stringify({ error: { code: 503, status: "UNAVAILABLE" } }), { status: 503 }));
+    let calls = 0;
+    const provider = () => new GeminiProvider("K", async () => (calls++, new Response(JSON.stringify({ error: { code: 503, status: "UNAVAILABLE" } }), { status: 503 })));
     const res = await createApp({ provider, log: () => {} }).fetch(req("/v1/chat/turn", turnBody()), ENV);
     expect(res.status).toBe(502);
     expect(await res.json()).toMatchObject({ error: { code: "UPSTREAM_ERROR", retryable: true } });
+    expect(calls).toBe(2); // 한 번만 다시 시도 (iter-05 ADR-036)
   });
 });

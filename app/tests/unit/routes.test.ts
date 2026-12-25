@@ -4,7 +4,7 @@ import path from "node:path";
 
 const APP = path.join(__dirname, "../../src/app");
 const ROUTES = [
-  "_layout.tsx", "index.tsx", "onboarding.tsx", "diagnosis.tsx", "level.tsx", "settings.tsx",
+  "_layout.tsx", "index.tsx", "onboarding.tsx", "diagnosis.tsx", "level.tsx", "settings.tsx", "tutorial.tsx",
   "lesson/[id]/_layout.tsx", "lesson/[id]/index.tsx", "lesson/[id]/listen.tsx", "lesson/[id]/shadow.tsx",
   "lesson/[id]/roleplay.tsx", "lesson/[id]/feedback.tsx", "lesson/[id]/done.tsx",
   "review/index.tsx", "review/cards.tsx", "progress/index.tsx", "progress/conversation/[cid].tsx",

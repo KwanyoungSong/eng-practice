@@ -10,7 +10,7 @@ import { setWindow } from "../helpers/window";
 beforeEach(() => { resetStores(); setWindow(390, 844); });
 
 describe("S02 diagnosis", () => {
-  it("6문항 응답 → 추천 표시(근거 포함) → 이 레벨로 시작 시 저장·홈", async () => {
+  it("6문항 응답 → 추천 표시(근거 포함) → 이 레벨로 시작 시 저장·튜토리얼", async () => {
     const m = await makeServices();
     await renderWith(<DiagnosisScreen />, m.s);
     expect(screen.getByTestId("dx-progress").props.children).toBe("1 / 6");
@@ -18,8 +18,8 @@ describe("S02 diagnosis", () => {
     expect(screen.getByTestId("dx-result").props.children).toBe("중급 (B1–B2)");
     expect(screen.getByText(/I can enter unprepared/)).toBeTruthy();
     await fireEvent.press(screen.getByText("이 레벨로 시작"));
-    expect(await m.s.repos.settings.getAll()).toMatchObject({ level: "INT", onboarded: true });
-    expect(m.nav.replace).toHaveBeenCalledWith("/");
+    expect(await m.s.repos.settings.getAll()).toMatchObject({ level: "INT", onboarded: true, tutorialPending: true });
+    expect(m.nav.replace).toHaveBeenCalledWith("/tutorial");
   });
   it("다른 레벨 선택 → S03 (추천 전달)", async () => {
     const m = await makeServices();
@@ -39,12 +39,12 @@ describe("S02 diagnosis", () => {
 });
 
 describe("S03 level", () => {
-  it("추천 표시, 선택 → setting 저장(레벨 기본 속도) → 홈", async () => {
+  it("추천 표시, 선택 → setting 저장(레벨 기본 속도) → 튜토리얼", async () => {
     const m = await makeServices();
     await renderWith(<LevelScreen recommended="ADV" />, m.s);
     expect(screen.getAllByTestId("level-recommended")).toHaveLength(1);
     await fireEvent.press(screen.getByTestId("level-BEG"));
-    expect(await m.s.repos.settings.getAll()).toMatchObject({ level: "BEG", ttsRate: 0.75, onboarded: true });
-    expect(m.nav.replace).toHaveBeenCalledWith("/");
+    expect(await m.s.repos.settings.getAll()).toMatchObject({ level: "BEG", ttsRate: 0.75, onboarded: true, tutorialPending: true });
+    expect(m.nav.replace).toHaveBeenCalledWith("/tutorial");
   });
 });

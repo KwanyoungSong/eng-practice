@@ -18,6 +18,7 @@ import { Button, H1, H2, ListItem, P, Screen, theme, TwoPane, useLayout } from "
 import { CorrectionBody, CriteriaList, GoodPoint, NoCorrections } from "../components/FeedbackParts";
 import { MicIssue, MicPermissionModal, tryCheckMic } from "../components/MicPermissionModal";
 import { useLesson } from "../components/useLesson";
+import { MicButton } from "../components/MicButton";
 
 const RESULT_COLOR = { success: theme.pass, almost: theme.almost, retry: theme.retry };
 
@@ -38,6 +39,12 @@ export function FeedbackScreen({ lessonId }: { lessonId: string }) {
   const [saying, setSaying] = useState<{ i: number; phase: "checking" | "listening" | "stopping" } | null>(null);
   const sayingIdx = saying?.i ?? null;
   const [micIssue, setMicIssue] = useState<MicIssue | null>(null);
+  /** 마이크에 문제가 있었음 → 빗금 모양. 누르면 늘 다시 확인하므로 확인을 통과하면 풀린다 */
+  const [micBlocked, setMicBlocked] = useState(false);
+  const reportMic = (issue: MicIssue) => {
+    setMicBlocked(true);
+    setMicIssue(issue);
+  };
   const handle = useRef<ListenHandle | null>(null);
   const alive = useRef(true);
   /** 마이크 확인 중 이동하면 듣기를 시작하지 않도록 순번을 둔다 */
@@ -113,8 +120,9 @@ export function FeedbackScreen({ lessonId }: { lessonId: string }) {
     if (!alive.current || my !== saySeq.current) return;
     if (issue) {
       setSaying(null);
-      return setMicIssue(issue);
+      return reportMic(issue);
     }
+    setMicBlocked(false);
     const finish = (r?: { phase: "empty" } | { phase: "done"; score: number }) => {
       setSaying(null);
       setRetry(({ [i]: _old, ...rest }) => (r ? { ...rest, [i]: r } : rest));
@@ -133,8 +141,8 @@ export function FeedbackScreen({ lessonId }: { lessonId: string }) {
           if (id) await autosave("retry score", () => s.repos.conversations.setCorrectionRetryScore(id, score));
         },
         onError: (code) => {
-          if (code === "PERMISSION_DENIED" || code === "NOT_SUPPORTED") setMicIssue(code);
-          else if (code === "NETWORK") setMicIssue("OFFLINE_REMOTE");
+          if (code === "PERMISSION_DENIED" || code === "NOT_SUPPORTED") reportMic(code);
+          else if (code === "NETWORK") reportMic("OFFLINE_REMOTE");
           else return finish({ phase: "empty" });
           finish();
         },
@@ -165,10 +173,11 @@ export function FeedbackScreen({ lessonId }: { lessonId: string }) {
       return box(
         <>
           <P testID={`fb-recall-${i}`}>{meaning ? `${ko.feedback.sayAgainPrompt} — ${meaning}` : ko.feedback.sayAgainNoMeaning(c.original)}</P>
-          <P testID={`fb-say-status-${i}`} style={{ color: theme.sub }}>{saying.phase === "checking" ? ko.mic.checking : ko.feedback.listening}</P>
-          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-            {saying.phase !== "checking" && (
-              <Button testID={`fb-say-stop-${i}`} label={ko.feedback.stopSaying} disabled={saying.phase === "stopping"} onPress={() => stopSaying(i)} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            {saying.phase === "checking" ? (
+              <MicButton testID={`fb-say-${i}`} state="checking" onPress={() => {}} />
+            ) : (
+              <MicButton testID={`fb-say-stop-${i}`} state={saying.phase === "stopping" ? "waiting" : "listening"} onPress={() => stopSaying(i)} />
             )}
             <Button kind="secondary" testID={`fb-say-cancel-${i}`} label={ko.feedback.cancelSaying} onPress={() => cancelSaying(i)} />
           </View>
@@ -178,7 +187,10 @@ export function FeedbackScreen({ lessonId }: { lessonId: string }) {
     return box(
       <>
         <CorrectionBody prefix="fb" index={i} correction={c} level={level} open={koOpen.has(i)} onOpen={() => setKoOpen(new Set(koOpen).add(i))} />
-        <Button testID={`fb-say-${i}`} label={ko.feedback.sayAgain} disabled={sayingIdx !== null} onPress={() => void sayAgain(i)} />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <MicButton testID={`fb-say-${i}`} state={sayingIdx !== null ? "disabled" : micBlocked ? "unavailable" : "idle"} a11yLabel={rt?.phase === "done" ? ko.feedback.sayAgainDone : ko.feedback.sayAgain} onPress={() => void sayAgain(i)} />
+          <P testID={`fb-say-text-${i}`} style={{ flexShrink: 1 }}>{ko.feedback.sayAgain}</P>
+        </View>
         {rt?.phase === "empty" && <P testID={`fb-say-empty-${i}`} style={{ color: theme.retry }}>{ko.feedback.sayAgainEmpty}</P>}
         {rt?.phase === "done" && (
           <P testID={`fb-say-result-${i}`} style={{ color: rt.score >= THRESHOLDS.pass ? theme.pass : theme.retry }}>

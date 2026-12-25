@@ -43,7 +43,7 @@ export function VerdictBadge({ verdict, score }: { verdict: Verdict; score?: num
 }
 
 export function Button({ label, onPress, disabled, kind = "primary", testID, style }: {
-  label: string; onPress?: () => void; disabled?: boolean; kind?: "primary" | "secondary"; testID?: string; style?: ViewStyle;
+  label: string; onPress?: () => void; disabled?: boolean; kind?: "primary" | "secondary"; testID?: string; style?: ViewStyle | false;
 }) {
   return (
     <Pressable

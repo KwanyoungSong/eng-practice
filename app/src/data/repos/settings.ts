@@ -3,8 +3,12 @@ import type { Db } from "../db";
 import type { Level } from "../../content/schema";
 
 export type TtsRate = 0.75 | 1.0;
+/** 대화 간격 (iter-05 §5.1) */
+export const TURN_GAPS = [0, 500, 1000, 1500, 2000] as const;
+export type TurnGapMs = (typeof TURN_GAPS)[number];
 export interface Settings {
   level: Level | null;
+  /** null = 자동 (iter-05 ADR-032) */
   ttsVoiceId: string | null;
   ttsRate: TtsRate;
   subtitlesDefault: boolean;
@@ -12,6 +16,10 @@ export interface Settings {
   inputMode: "voice" | "text";
   onboarded: boolean;
   privacyNoticeVersion: string | null;
+  /** AI가 말할 준비가 된 뒤 더 쉬는 시간 (iter-05 ADR-035) */
+  turnGapMs: TurnGapMs;
+  /** 튜토리얼을 보여 줄 차례 (iter-05 ADR-034). 행이 없는 기존 사용자는 false */
+  tutorialPending: boolean;
 }
 
 /** 레벨별 기본값 (30-design §5.1 Level) */
@@ -27,17 +35,20 @@ export const DEFAULT_SETTINGS: Settings = {
   inputMode: "voice",
   onboarded: false,
   privacyNoticeVersion: null,
+  turnGapMs: 1000,
+  tutorialPending: false,
 };
 
 const enc = (k: keyof Settings, v: Settings[keyof Settings]): string | null => {
   if (v === null) return null;
   if (k === "subtitlesDefault" || k === "koreanHelp") return v ? "on" : "off";
-  if (k === "onboarded") return v ? "true" : "false";
+  if (k === "onboarded" || k === "tutorialPending") return v ? "true" : "false";
   return String(v);
 };
 const dec = (k: keyof Settings, s: string): unknown => {
   if (k === "subtitlesDefault" || k === "koreanHelp") return s === "on";
-  if (k === "onboarded") return s === "true";
+  if (k === "onboarded" || k === "tutorialPending") return s === "true";
+  if (k === "turnGapMs") return TURN_GAPS.find((g) => String(g) === s) ?? DEFAULT_SETTINGS.turnGapMs;
   if (k === "ttsRate") return Number(s) === 0.75 ? 0.75 : 1.0;
   return s;
 };

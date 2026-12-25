@@ -185,7 +185,7 @@ describe("TC-018-3x 마이크 확인이 예외를 던질 때 (REQ-018)", () => {
     const onUnhandled = () => {};
     process.on("unhandledRejection", onUnhandled);
     await tap("fb-say-0");
-    await act(() => new Promise<void>((r) => setTimeout(r, 20)));
+    await act(async () => {}); // 대기 중인 Promise 를 비운다
     process.off("unhandledRejection", onUnhandled);
     expect({ hidden: !!screen.queryByTestId("fb-recall-0"), listening: m.stt.listening }).toEqual({ hidden: false, listening: false });
   });
@@ -202,7 +202,7 @@ describe("TC-018-3x 마이크 확인이 예외를 던질 때 (REQ-018)", () => {
     const btn = which === "S07" ? "shadow-record" : "review-speak";
     await screen.findByTestId(btn);
     await press(btn);
-    await act(() => new Promise<void>((r) => setTimeout(r, 20)));
+    await act(async () => {}); // 대기 중인 Promise 를 비운다
     process.off("unhandledRejection", onUnhandled);
     const guided = !!screen.queryByTestId(/^mic-modal-/) || !!screen.queryByTestId(/-empty$/);
     expect(m.stt.listening || guided).toBe(true);

@@ -36,6 +36,18 @@ export function goalBlock(s: Scenario): string {
 /** 12턴 전에 끝낼 때도 질문 없이 (iter-03 30-design §7, ADR-022). 앞줄은 레벨 규칙의 "질문 1개"보다 우선함을 알린다 (iter-04 §7) */
 const EARLY_END = `The next rule overrides every rule above about asking questions.\nIf you end the conversation in this reply ("shouldEnd": true), say only a short goodbye with no question.`;
 
+/** 고칠 표현을 먼저 정하게 하는 절 (iter-05 30-design §7.1). 측정 문장 R1~R4 와 그 답은 예시에 넣지 않는다 (PRD §3.2) */
+const RECAST_CHECK = [
+  `Recast check (do this before you write "reply"):`,
+  `- Look at the user's last message. If it has a grammar or word error that the level rules above tell you to recast, write the short corrected phrase in "recast". If not, set "recast" to null.`,
+  `- If "recast" is not null, "reply" MUST contain that corrected phrase, worked naturally into what your character says. A reply that only reacts to the meaning is not enough.`,
+  `- Never say that the user made a mistake and never explain grammar.`,
+  `- Examples:`,
+  `  User: "I am waiting since 30 minutes." -> recast: "waiting for 30 minutes", reply: "You've been waiting for 30 minutes? I'm so sorry about that."`,
+  `  User: "My friend don't eat meat." -> recast: "doesn't eat meat", reply: "Oh, your friend doesn't eat meat? We have a few vegetarian dishes."`,
+  `  User: "I forgot bring my ticket." -> recast: "forgot to bring your ticket", reply: "You forgot to bring your ticket? No problem, I can look it up."`,
+].join("\n");
+
 /** ⑦ 턴 단계 절 (iter-02 §7.2, iter-03 §7 문구 그대로) */
 export function phaseBlock(phase: TurnPhase, n: number, max: number, closingPrompt: string): string {
   switch (phase) {
@@ -45,10 +57,11 @@ export function phaseBlock(phase: TurnPhase, n: number, max: number, closingProm
       return [
         `# 7. Wrap-up turn`,
         `This is turn ${n} of ${max}. The scene must end by turn ${max}.`,
-        `If the user has not finished the goal and closed the conversation yet, lead them to wrap up now with this line or a natural variation of it: "${closingPrompt}"`,
-        `If you already said that line, do not repeat it; respond naturally and help the user close the conversation.`,
-        `Do not say goodbye first unless the user has already done so.`,
         EARLY_END,
+        `Wrap-up rule. This comes before every rule above, including the rule to keep the scene going with a question:`,
+        `Do not open a new topic. React briefly to what the user said, then lead them to wrap up with this line or a natural variation of it: "${closingPrompt}"`,
+        `If you already said that line, do not repeat it; confirm or sum up what was decided and help the user close the conversation.`,
+        `If the user has not said goodbye yet, do not say goodbye and keep "shouldEnd" false.`,
       ].join("\n");
     case "final":
       return [
@@ -77,7 +90,8 @@ export function turnSystem(p: { scenario: Scenario; level: LevelRules; common: s
     `# 5. Common principles`,
     ...p.common,
     `# 6. Output format`,
-    `Return JSON only: {"reply": string (your next line, English only), "shouldEnd": boolean (true only when all success criteria are met and you said goodbye, or this is the final turn), "clarification": boolean (true if you asked the user to repeat or clarify), "sayThis": string or null}.`,
+    `Return JSON only: {"recast": string or null (see the recast check below), "reply": string (your next line, English only), "shouldEnd": boolean (true only when all success criteria are met and you said goodbye, or this is the final turn), "clarification": boolean (true if you asked the user to repeat or clarify), "sayThis": string or null}.`,
+    RECAST_CHECK,
     phaseBlock(p.phase, p.turnIndex, p.maxTurns, s.closingPrompt),
   ].filter(Boolean).join("\n");
 }

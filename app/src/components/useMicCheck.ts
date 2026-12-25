@@ -46,6 +46,8 @@ export function useMicCheck() {
 
   return {
     ...snap,
+    /** 듣고 있지 않을 때의 말하기 버튼 모양. 문제가 있었으면 빗금이고 누르면 다시 확인한다 */
+    button: ({ checking: "checking", ok: "idle", recheck: "unavailable" } as const)[snap.state],
     /** ok면 바로, recheck면 확인한 뒤 then 을 부른다. persist 는 방금 확인한 값 */
     run(then: (persist: boolean) => void) {
       if (snap.state === "ok") return then(snap.persist);

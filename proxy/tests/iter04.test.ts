@@ -17,7 +17,7 @@ describe("TASK-090 종료 응답 규칙", () => {
   it.each([
     [5, "Would you like a wake-up call? Good night!", true, "Good night!", true],
     [12, "Would you like a wake-up call? Good night!", true, "Good night!", true],
-    [12, "Boarding starts at 1:50 p.m. Is there anything else I can help you with?", true, "Boarding starts at 1:50 p.m.", true],
+    [12, "Boarding starts at 1:50 p.m. Is there anything else I can help you with?", true, "Boarding starts at 1:50 p.m. Take care! Bye for now!", true],
     [12, "See you at 3 p.m. Is that fine?", true, "See you at 3 p.m.", true],
     [12, "Really? Take care!", true, "Take care!", true],
     [12, "Goodbye! Is your flight at 2:30 p.m. Pacific time?", true, "Goodbye!", true],

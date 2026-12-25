@@ -76,7 +76,7 @@ describe("TASK-049 턴 단계", () => {
     const mid = await call(new FakeProvider([out]), "/v1/chat/turn", turnBody({ turnIndex: 11 }));
     expect(mid.body).toMatchObject({ reply: "Take care. Anything else?", shouldEnd: false });
   });
-  it("프롬프트 버전", () => expect(PROMPT_VERSION).toBe("2026-12-25.3"));
+  it("프롬프트 버전", () => expect(PROMPT_VERSION).toBe("2026-12-25.4"));
 });
 
 describe("TASK-050 피드백", () => {
@@ -103,8 +103,9 @@ describe("TASK-050 피드백", () => {
     const r = await call(new FakeProvider([raw]), "/v1/feedback", { ...base, history: HISTORY, hintsUsed: 0 });
     expect(r.body.corrections.map((x: any) => x.corrected)).toEqual(["Good one."]);
   });
-  it("대안 en에 한글 → 502", async () => {
+  it("대안 en에 한글 → 200 과 null (iter-05 §6.3)", async () => {
     const r = await call(new FakeProvider([fbOut({ noCorrectionAlternative: { en: "방 바꾸기", explanationKo: "x" } })]), "/v1/feedback", { ...base, history: HISTORY, hintsUsed: 0 });
-    expect(r.status).toBe(502);
+    expect(r.status).toBe(200);
+    expect(r.body.noCorrectionAlternative).toBeNull();
   });
 });

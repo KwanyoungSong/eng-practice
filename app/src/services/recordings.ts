@@ -28,13 +28,16 @@ export function clearQuietly(clear: () => number): void {
   }
 }
 
+/**
+ * 플레이어는 하나만 만들어 앱이 살아 있는 동안 다시 쓴다 (iter-05 ADR-031).
+ * expo-audio 는 플레이어를 제거하거나 재생이 끝나면 공용 오디오 세션을 끄므로, 바로 이어지는 TTS·마이크가 끊길 수 있다.
+ */
 let player: ReturnType<typeof createAudioPlayer> | null = null;
 export function playRecording(uri: string) {
-  player?.remove();
-  player = createAudioPlayer({ uri });
+  if (player) player.replace({ uri });
+  else player = createAudioPlayer({ uri }, { keepAudioSessionActive: true });
   player.play();
 }
 export function stopRecordingPlayback() {
-  player?.remove();
-  player = null;
+  player?.pause();
 }

@@ -12,8 +12,10 @@ enabled = false
 region = "aws:ap-northeast-1"
 
 [vars]
-# [가정] 실제 무료 모델 ID는 사람이 `GET /v1beta/models`로 확인 후 교체 (30-design §11 Q4)
-GEMINI_MODEL_TURN = "gemini-flash-lite-latest"
+# 모델은 비교해서 정한다 (iter-05 ADR-039). 결과표: loop/iter-05/40-dev-report.md §3. 바꾸면 `npm run eval:live -- --measure ...`로 다시 잰다
+# 대화: 정식 이름으로 고정 (고쳐 말하기 40/40, 마무리 10/10)
+GEMINI_MODEL_TURN = "gemini-3.5-flash-lite"
+# 피드백: 별칭 유지. 정식 이름 후보 2개가 합격선을 넘지 못했다. 별칭은 가리키는 모델이 예고 없이 바뀔 수 있다 (ISS-071)
 GEMINI_MODEL_FEEDBACK = "gemini-flash-lite-latest"
 
 # 비밀값은 저장소에 두지 않는다:

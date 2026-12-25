@@ -20,7 +20,6 @@ beforeEach(() => { resetStores(); setWindow(390, 844); });
 const S = () => useConversationSession.getState();
 const reply = (text: string, extra = {}) => ({ reply: text, shouldEnd: false, clarification: false, sayThis: null, ...extra });
 const deferred = () => { let resolve!: (v: any) => void; const p = new Promise<any>((r) => (resolve = r)); return { p, resolve }; };
-const wait = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
 
 async function setup(lessonId = "INT-TRV-01", over = {}) {
   const m = await makeServices(over);
@@ -65,7 +64,7 @@ describe("TC-008-2x 앱 ↔ 실제 프록시 라우터 (ISS-006·008·009)", () 
     const m = await setup(id, { api: p.api });
     for (let i = 1; i <= 12; i++) { await say(m, `I want change room ${i}`); await act(async () => m.tts.finish()); }
     expect(m.nav.push).toHaveBeenLastCalledWith(`/lesson/${id}/feedback`);
-    expect(S().lines[24].text).toBe("Reply 12."); // 마지막은 질문 없이
+    expect(S().lines[24].text).toBe("Reply 12. Take care! Bye for now!"); // 마지막은 질문 없이 인사로 (iter-05 ADR-038)
     await screen.unmount();
     await renderWith(<FeedbackScreen lessonId={id} />, m.s);
     expect(await screen.findByTestId("fb-corr-0")).toBeTruthy();
@@ -98,9 +97,9 @@ describe("TC-009-2x 고치기 창 경합 (ISS-016, REQ-008·009)", () => {
     ROLEPLAY_TIMING.editHoldMs = 200;
     m.api.turn.mockResolvedValueOnce(reply("OLD")).mockResolvedValueOnce(reply("NEW"));
     await say(m, "I want change room");
-    await wait(30);
+    await act(async () => m.clock.advance(30));
     await fireEvent.press(screen.getByTestId("rp-edit"));
-    await wait(300);
+    await act(async () => m.clock.advance(300));
     expect(S().lines).toHaveLength(1);
     expect(m.tts.spoken).toHaveLength(1);
     await fireEvent.changeText(screen.getByTestId("rp-input"), "I'd like to change rooms");
@@ -114,7 +113,7 @@ describe("TC-009-2x 고치기 창 경합 (ISS-016, REQ-008·009)", () => {
     m.api.turn.mockResolvedValueOnce(reply("OLD"));
     await say(m, "bye now");
     await fireEvent.press(screen.getByTestId("rp-end"));
-    await wait(250);
+    await act(async () => m.clock.advance(250));
     expect((await saved(m)).slice(1)).toEqual(["bye now"]);
     expect(m.tts.spoken).toHaveLength(1);
     expect(m.nav.push).toHaveBeenCalledTimes(1);
@@ -125,7 +124,7 @@ describe("TC-009-2x 고치기 창 경합 (ISS-016, REQ-008·009)", () => {
     m.api.turn.mockResolvedValueOnce(reply("OLD"));
     await say(m, "hello");
     await screen.unmount();
-    await new Promise((r) => setTimeout(r, 200));
+    await act(async () => m.clock.advance(200));
     expect(m.tts.spoken).toHaveLength(1);
     expect(m.nav.push).not.toHaveBeenCalled();
   });
@@ -234,9 +233,8 @@ describe("TC-013-2x 마무리 (REQ-013·015)", () => {
     const swallow = () => {};
     process.on("unhandledRejection", swallow);
     await renderWith(<DoneScreen lessonId="INT-TRV-01" />, m.s);
-    await wait(50);
+    expect(await screen.findByTestId("done-home")).toBeTruthy();
     process.off("unhandledRejection", swallow);
-    expect(screen.queryByTestId("done-home")).toBeTruthy();
   });
 });
 

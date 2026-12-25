@@ -99,26 +99,18 @@ describe("S08 roleplay — TASK-038", () => {
   });
   it("임계 시간(기본 3초) 넘으면 '생각 중'", async () => {
     expect(ROLEPLAY_TIMING.thinkingMs).toBe(3000);
-    // 실제 대기 시간끼리 비교하지 않는다 (ISS-039)
-    try {
-      ROLEPLAY_TIMING.thinkingMs = 60000; // ① 임계 시간 전: 응답을 기다리는 중에도 없음
-      const m = await setup();
-      let resolve!: (v: any) => void;
-      m.api.turn.mockImplementation(() => new Promise((r) => (resolve = r)));
-      await begin(m);
-      await voiceTurn(m, "hello"); // 자동 전송, 응답 대기 중
-      expect(S().status).toBe("sending");
-      expect(screen.queryByTestId("rp-thinking")).toBeNull();
-      await act(async () => resolve(reply("hi")));
-      await act(async () => m.tts.finish());
-      ROLEPLAY_TIMING.thinkingMs = 20; // ② 임계 시간 뒤: 나타나고, 응답이 오면 사라짐
-      await voiceTurn(m, "again");
-      expect(await screen.findByTestId("rp-thinking")).toBeTruthy();
-      await act(async () => resolve(reply("hi")));
-      expect(screen.queryByTestId("rp-thinking")).toBeNull();
-    } finally {
-      ROLEPLAY_TIMING.thinkingMs = 3000;
-    }
+    const m = await setup();
+    let resolve!: (v: any) => void;
+    m.api.turn.mockImplementation(() => new Promise((r) => (resolve = r)));
+    await begin(m);
+    await voiceTurn(m, "hello"); // 자동 전송, 응답 대기 중
+    expect(S().status).toBe("sending");
+    await act(async () => m.clock.advance(2999));
+    expect(screen.queryByTestId("rp-thinking")).toBeNull();
+    await act(async () => m.clock.advance(1));
+    expect(screen.getByTestId("rp-thinking")).toBeTruthy();
+    await act(async () => resolve(reply("hi")));
+    expect(screen.queryByTestId("rp-thinking")).toBeNull();
   });
 });
 
@@ -257,7 +249,6 @@ describe("S08 roleplay — TASK-040", () => {
 describe("S08 — TASK-054·055 턴 루프 (iter-02 §8.2)", () => {
   const cidNow = () => useLessonSession.getState().conversationId!;
   const texts = async (m: any) => (await m.s.repos.conversations.get(cidNow()))!.utterances.map((u: any) => u.text);
-  const wait = (ms: number) => act(() => new Promise((r) => setTimeout(r, ms)));
   const deferred = () => { let resolve!: (v: any) => void; const p = new Promise((r) => (resolve = r)); return { p, resolve }; };
 
   it("역할극 TTS 속도 = 레슨 속도 (시작 대사·응답 모두), 화면을 연 뒤 바꿔도 반영", async () => {
@@ -287,11 +278,11 @@ describe("S08 — TASK-054·055 턴 루프 (iter-02 §8.2)", () => {
     await begin(m);
     await voiceTurn(m, "hello");
     expect(m.api.turn).toHaveBeenCalledTimes(1); // 요청은 즉시
-    await wait(100);
+    await act(async () => m.clock.advance(299));
     expect(m.tts.spoken).toHaveLength(1);
     expect(screen.getByTestId("rp-edit")).toBeTruthy();
     expect(await texts(m)).toHaveLength(1);
-    await wait(300);
+    await act(async () => m.clock.advance(1));
     expect(m.tts.spoken[1].text).toBe("R1");
     expect(screen.queryByTestId("rp-edit")).toBeNull();
     expect((await texts(m)).slice(1)).toEqual(["hello", "R1"]);

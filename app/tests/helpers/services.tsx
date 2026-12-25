@@ -8,7 +8,34 @@ import { useSettingsStore } from "../../src/state/settingsStore";
 import { useLessonSession } from "../../src/state/lessonSession";
 import { useConversationSession } from "../../src/state/conversationSession";
 import { ROLEPLAY_TIMING } from "../../src/components/useRoleplayLoop";
+import type { Clock } from "../../src/services/clock";
+import type { Voice } from "../../src/lib/voices";
 import type { ListenHandle, ListenHandlers, ListenOptions, SttEngine, TtsEngine } from "../../src/services/speech";
+
+/** 실제 시간과 상관없이 advance(ms)로만 흐르는 시계 (iter-05 ADR-040) */
+export class FakeClock implements Clock {
+  private t = Date.parse("2026-12-24T03:00:00Z");
+  private jobs: { at: number; cb: () => void }[] = [];
+  now = () => this.t;
+  after = (ms: number, cb: () => void) => {
+    const job = { at: this.t + ms, cb };
+    this.jobs.push(job);
+    return () => { this.jobs = this.jobs.filter((j) => j !== job); };
+  };
+  /** 때가 된 일을 시각 순서대로 부른다. 부르는 동안 새로 걸린 일도 때가 되었으면 부른다 */
+  advance(ms: number) {
+    const end = this.t + ms;
+    for (;;) {
+      const next = this.jobs.filter((j) => j.at <= end).sort((a, b) => a.at - b.at)[0];
+      if (!next) break;
+      this.jobs = this.jobs.filter((j) => j !== next);
+      this.t = Math.max(this.t, next.at);
+      next.cb();
+    }
+    this.t = end;
+  }
+  pending = () => this.jobs.length;
+}
 
 export class FakeTts implements TtsEngine {
   spoken: { text: string; rate: number; voiceId?: string | null }[] = [];
@@ -20,7 +47,12 @@ export class FakeTts implements TtsEngine {
   }
   stop() { this.done = null; }
   finish() { const d = this.done; this.done = null; d?.(); }
-  async listVoices() { return [{ id: "v1", name: "Samantha", language: "en-US" }, { id: "v2", name: "Daniel", language: "en-GB" }]; }
+  voices: Voice[] = [
+    { id: "v1", name: "Samantha", language: "en-US", quality: "default" },
+    { id: "v2", name: "Evan(고품질)", language: "en-US", quality: "enhanced" },
+    { id: "v3", name: "Daniel", language: "en-GB", quality: "default" },
+  ];
+  async listVoices() { return this.voices; }
 }
 
 export class FakeStt implements SttEngine {
@@ -55,6 +87,9 @@ export class FakeStt implements SttEngine {
 
 export async function makeServices(over: Partial<AppServices> = {}) {
   const { db, repos } = await freshRepos();
+  // 간격과 상관없는 테스트를 위한 값. 제품 기본값 1000은 data.test 와 iter05-roleplay 가 확인한다
+  await repos.settings.set("turnGapMs", 0);
+  const clock = new FakeClock();
   const nav = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
   const tts = new FakeTts();
   const stt = new FakeStt();
@@ -69,10 +104,10 @@ export async function makeServices(over: Partial<AppServices> = {}) {
     tts, stt, api: api as any, isOnline: async () => true, recordings,
     onOnlineChange: (cb) => { onlineCbs.add(cb); return () => void onlineCbs.delete(cb); },
     entitlements: { tier: () => "free", canUse: () => true }, openSettings: jest.fn(),
-    nav, today: () => "2026-12-24", now: () => Date.now(),
+    nav, today: () => "2026-12-24", clock, now: () => clock.now(),
     ...over,
   };
-  return { s, nav, tts, stt, api, recordings, net, repos: () => s.repos, db };
+  return { s, clock, nav, tts, stt, api, recordings, net, repos: () => s.repos, db };
 }
 
 export function resetStores() {

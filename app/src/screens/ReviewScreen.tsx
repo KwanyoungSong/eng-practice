@@ -15,6 +15,7 @@ import { Button, H1, ListRow, P, Screen, theme, TwoPane, useLayout, VerdictBadge
 import { WordDiff } from "../components/WordDiff";
 import { MicPermissionModal } from "../components/MicPermissionModal";
 import { useMicCheck } from "../components/useMicCheck";
+import { MicButton } from "../components/MicButton";
 
 export function ReviewScreen({ from, lessonId }: { from?: string; lessonId?: string }) {
   const s = useServices();
@@ -25,9 +26,13 @@ export function ReviewScreen({ from, lessonId }: { from?: string; lessonId?: str
   const [cards, setCards] = useState<ReviewCard[] | null>(null);
   const [idx, setIdx] = useState(0);
   const [res, setRes] = useState<{ r: CompareResult; /** 저장 실패면 null */ card: ReviewCard | null } | null>(null);
-  const [listening, setListening] = useState(false);
+  /** stopping = "다 말했어요"를 누르고 결과를 기다림 */
+  const [say, setSay] = useState<"off" | "listening" | "stopping">("off");
+  const listening = say !== "off";
   const [again, setAgain] = useState(false);
   const handle = useRef<ListenHandle | null>(null);
+  /** 말하기의 순번. 그만두면 늘려서 늦게 온 결과를 버린다 (S09 saySeq 와 같은 방식) */
+  const saySeq = useRef(0);
   const stopPlayback = () => {
     s.tts.stop();
     s.recordings.stop();
@@ -61,11 +66,13 @@ export function ReviewScreen({ from, lessonId }: { from?: string; lessonId?: str
   const card = cards[idx];
   const speak = () => {
     stopPlayback(); // 정답 음성이 내 발화로 채점되지 않게 (iter-03 §8.2)
-    setListening(true);
+    setSay("listening");
     setAgain(false);
+    const my = ++saySeq.current;
     handle.current = s.stt.listen({
       onFinal: async (text) => {
-        setListening(false);
+        if (my !== saySeq.current) return;
+        setSay("off");
         if (!text) return setAgain(true); // 빈 인식은 채점하지 않는다 (카드 그대로)
         const lesson = await s.content.getLesson(card.sourceLessonId).catch(() => null); // 레슨이 없으면 문장만으로 비교
         const hints = lesson ? compareHintsFor(lesson, card.backEn) : {};
@@ -74,12 +81,23 @@ export function ReviewScreen({ from, lessonId }: { from?: string; lessonId?: str
         setRes({ r, card: updated ?? null });
       },
       onError: (code) => {
-        setListening(false);
+        if (my !== saySeq.current) return;
+        setSay("off");
         if (code === "PERMISSION_DENIED" || code === "NOT_SUPPORTED") mic.report(code);
         else if (code === "NETWORK") mic.report("OFFLINE_REMOTE");
         else setAgain(true);
       },
     }, { endSilenceMs: VOICE_END_SILENCE_MS });
+  };
+  const stop = () => {
+    setSay("stopping");
+    handle.current?.stop(); // 결과는 onFinal 로 온다
+  };
+  /** 채점하지 않는다. 카드와 다음 복습일은 그대로다 (ISS-052) */
+  const cancel = () => {
+    saySeq.current++;
+    handle.current?.cancel();
+    setSay("off");
   };
   const next = () => {
     mic.cancel();
@@ -95,7 +113,18 @@ export function ReviewScreen({ from, lessonId }: { from?: string; lessonId?: str
       <P testID="review-front" style={{ fontSize: 20, fontWeight: "700" }}>{card.frontKo}</P>
       <P style={{ color: theme.sub }}>{card.contextKo}</P>
       <Button kind="secondary" testID="review-listen" label={ko.review.listen} disabled={listening} onPress={() => s.tts.speak(card.backEn, { rate: settings.ttsRate, voiceId: settings.ttsVoiceId, onDone: () => {} })} />
-      {!res && <Button testID="review-speak" label={mic.state === "checking" ? ko.mic.checking : listening ? ko.roleplay.listening : ko.review.speak} disabled={listening || mic.state === "checking"} onPress={() => mic.run(speak)} />}
+      {!res && (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          {listening ? (
+            <>
+              <MicButton testID="review-stop" state={say === "stopping" ? "waiting" : "listening"} onPress={stop} />
+              <Button kind="secondary" testID="review-cancel" label={ko.review.cancel} onPress={cancel} />
+            </>
+          ) : (
+            <MicButton testID="review-speak" state={mic.button} onPress={() => mic.run(speak)} />
+          )}
+        </View>
+      )}
       {again && <P testID="review-empty" style={{ color: theme.retry }}>{ko.review.sayAgain}</P>}
       {res && (
         <View testID="review-result" style={{ gap: 6 }}>

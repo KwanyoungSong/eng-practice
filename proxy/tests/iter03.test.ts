@@ -72,7 +72,8 @@ describe("TASK-070 끝내는 응답", () => {
   it("open·closing 프롬프트에 조기 종료 문장, final에는 없음. 원칙 2·8이 서로를 가리킴", () => {
     const sys = (turnIndex: number) => buildTurn({ level: "INT", scenario: SCENARIO, history: HISTORY.slice(0, 1), userText: "Hi", turnIndex }).systemInstruction;
     const line = 'If you end the conversation in this reply ("shouldEnd": true), say only a short goodbye with no question.';
-    for (const n of [1, 9, 10, 11]) expect(sys(n).trimEnd().endsWith(line)).toBe(true);
+    for (const n of [1, 9]) expect(sys(n).trimEnd().endsWith(line)).toBe(true);
+    for (const n of [10, 11]) expect(sys(n).trimEnd().endsWith('keep "shouldEnd" false.')).toBe(true);
     expect(sys(12)).not.toContain(line);
     expect(sys(1)).toContain("except in the reply that ends the conversation (see 8).");
     expect(sys(1)).toContain('If you still need an answer from the user, keep "shouldEnd" false.');

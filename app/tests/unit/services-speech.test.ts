@@ -121,7 +121,7 @@ describe("DeviceStt", () => {
 });
 
 describe("recordings", () => {
-  it("TASK-078 재생 멈춤: 재생 중이면 player 제거, 아니면 아무 일도 없음", () => {
+  it("TASK-078 재생 멈춤: 재생 중이면 멈춤, 아니면 아무 일도 없음. 플레이어는 하나를 다시 쓰고 제거하지 않음 (iter-05 ADR-031)", () => {
     const { createAudioPlayer } = jest.requireMock("expo-audio");
     stopRecordingPlayback();
     playRecording("file:///r.wav");
@@ -129,7 +129,13 @@ describe("recordings", () => {
     expect(player.play).toHaveBeenCalledTimes(1);
     stopRecordingPlayback();
     stopRecordingPlayback();
-    expect(player.remove).toHaveBeenCalledTimes(1);
+    expect(player.pause).toHaveBeenCalled();
+    playRecording("file:///r2.wav");
+    expect(player.replace).toHaveBeenCalledWith({ uri: "file:///r2.wav" });
+    expect(player.play).toHaveBeenCalledTimes(2);
+    expect(createAudioPlayer).toHaveBeenCalledTimes(1);
+    expect(createAudioPlayer).toHaveBeenCalledWith({ uri: "file:///r.wav" }, { keepAudioSessionActive: true });
+    expect(player.remove).not.toHaveBeenCalled();
   });
   it("cleanup 호출 시 폴더 비움", () => {
     const d = recordingsDir();
@@ -194,8 +200,10 @@ describe("DeviceTts 종료 보장 (TASK-052, ADR-012)", () => {
     await tts.listVoices();
     start(tts, { voiceId: "gone" });
     expect(opts()).not.toHaveProperty("voice");
-    start(tts, { voiceId: "en-gb-1" });
-    expect(opts().voice).toBe("en-gb-1");
+    start(tts, { voiceId: "en-us-1" });
+    expect(opts().voice).toBe("en-us-1");
+    start(tts, { voiceId: "en-gb-1" }); // 미국 영어만 쓴다 (iter-05 §5.3)
+    expect(opts()).not.toHaveProperty("voice");
   });
 });
 

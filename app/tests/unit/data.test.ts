@@ -10,7 +10,7 @@ describe("TASK-016 db + settings", () => {
   it("첫 실행 기본값", async () => {
     const { repos } = await freshRepos();
     expect(await repos.settings.getAll()).toEqual({
-      level: null, ttsVoiceId: null, ttsRate: 1.0, subtitlesDefault: true, koreanHelp: true, inputMode: "voice", onboarded: false, privacyNoticeVersion: null,
+      level: null, ttsVoiceId: null, ttsRate: 1.0, subtitlesDefault: true, koreanHelp: true, inputMode: "voice", onboarded: false, privacyNoticeVersion: null, turnGapMs: 1000, tutorialPending: false,
     });
   });
   it("레벨 변경 후 재오픈해도 유지, 레벨 기본값 반영", async () => {

@@ -11,13 +11,17 @@ import { handleTurn } from "./handlers/turn";
 import { handleHint } from "./handlers/hint";
 import { handleFeedback } from "./handlers/feedback";
 import { toApiError } from "./handlers/common";
+import type { RetryDeps } from "./handlers/retry";
 import { PROMPT_VERSION } from "./prompts/build";
 
 export interface Deps {
   provider: (env: Env) => LlmProvider;
   auth?: Authenticator;
   usage?: UsageMeter;
-  log?: (entry: { path: string; status: number; ms: number; code?: string }) => void;
+  /** 재시도의 시계와 대기 (테스트에서 가짜) */
+  retry?: RetryDeps;
+  /** attempts: 상류 호출 횟수. 다시 시도했을 때만 남긴다 (iter-05 §6.1) */
+  log?: (entry: { path: string; status: number; ms: number; code?: string; attempts?: number }) => void;
 }
 
 const json = (body: unknown, status = 200) =>
@@ -39,11 +43,19 @@ async function readBody<T>(req: Request, schema: ZodType<T>): Promise<T> {
   return r.data;
 }
 
-const ROUTES: Record<string, { kind: UsageKind; run: (req: Request, env: Env, p: LlmProvider) => Promise<unknown> }> = {
-  "/v1/chat/turn": { kind: "turn", run: async (r, env, p) => handleTurn(await readBody(r, TurnRequestSchema), p, env.GEMINI_MODEL_TURN) },
-  "/v1/chat/hint": { kind: "hint", run: async (r, env, p) => handleHint(await readBody(r, HintRequestSchema), p, env.GEMINI_MODEL_TURN) },
-  "/v1/feedback": { kind: "feedback", run: async (r, env, p) => handleFeedback(await readBody(r, FeedbackRequestSchema), p, env.GEMINI_MODEL_FEEDBACK) },
+const ROUTES: Record<string, { kind: UsageKind; run: (req: Request, env: Env, p: LlmProvider, retry?: RetryDeps) => Promise<unknown> }> = {
+  "/v1/chat/turn": { kind: "turn", run: async (r, env, p, retry) => handleTurn(await readBody(r, TurnRequestSchema), p, env.GEMINI_MODEL_TURN, retry) },
+  "/v1/chat/hint": { kind: "hint", run: async (r, env, p, retry) => handleHint(await readBody(r, HintRequestSchema), p, env.GEMINI_MODEL_TURN, retry) },
+  "/v1/feedback": { kind: "feedback", run: async (r, env, p, retry) => handleFeedback(await readBody(r, FeedbackRequestSchema), p, env.GEMINI_MODEL_FEEDBACK, retry) },
 };
+
+const counted = (p: LlmProvider, onCall: () => void): LlmProvider => ({
+  id: p.id,
+  generateJson: (req) => {
+    onCall();
+    return p.generateJson(req);
+  },
+});
 
 export function createApp(deps: Deps) {
   const auth = deps.auth ?? new AppTokenAuth();
@@ -55,6 +67,7 @@ export function createApp(deps: Deps) {
       const path = new URL(req.url).pathname;
       let res: Response;
       let code: string | undefined;
+      let attempts = 0;
       try {
         const principal = await auth.authenticate(req, env);
         if (!principal) throw new ApiError("UNAUTHORIZED");
@@ -65,7 +78,7 @@ export function createApp(deps: Deps) {
           if (req.method !== "POST") throw new ApiError("INVALID_REQUEST", "Method not allowed", undefined, 405);
           const allowed = await usage.check(principal, route.kind);
           if (!allowed.allowed) throw new ApiError("QUOTA_EXCEEDED");
-          const body = await route.run(req, env, deps.provider(env));
+          const body = await route.run(req, env, counted(deps.provider(env), () => attempts++), deps.retry);
           await usage.record(principal, route.kind);
           res = json(body);
         }
@@ -74,7 +87,7 @@ export function createApp(deps: Deps) {
         code = err.code;
         res = errorResponse(err, { "X-Prompt-Version": PROMPT_VERSION });
       }
-      log({ path, status: res.status, ms: Date.now() - t0, ...(code ? { code } : {}) });
+      log({ path, status: res.status, ms: Date.now() - t0, ...(code ? { code } : {}), ...(attempts > 1 ? { attempts } : {}) });
       return res;
     },
   };
