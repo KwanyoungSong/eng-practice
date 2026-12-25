@@ -7,7 +7,7 @@
 - **반복:** iter-03의 설계 → 개발 → 테스트 → 리뷰 → 판정까지 완료. 종료 조건 5개 중 2개 충족(**미충족**)
 - **다음 차례:** **사람 (게이트 B)** — `loop/iter-03/70-iteration-summary.md` §5를 읽고 결정
 - **진행을 승인하면:** orchestrator(iter-04 준비) → architect([3] 설계)부터. 새 REQ가 없어 게이트 A는 다시 거치지 않음
-- **가장 큰 불확실성:** 네이티브 iOS 빌드를 아직 한 번도 하지 못했다
+- **판정 뒤에 새로 나온 문제:** 첫 네이티브 빌드가 실패했다(**ISS-048, S1 제안**). 원인과 해결 방법은 확인했고 저장소에는 아직 반영하지 않았다 (§3)
 
 ## 2. 재개 방법
 ```
@@ -15,9 +15,10 @@ cd ~/aiproject/eng-practice
 git pull            # 다른 기기에서 작업했을 때만
 claude
 ```
-1. 게이트 B 결정을 기록한다. 추천안(선택지 1)의 예:
-   `/gate B 진행 S2 ISS-011 이월 승인, [5]는 환경 준비 후 시작`
-2. `/next`로 한 단계씩, 또는 `/next auto`로 다음 사람 게이트까지 진행한다.
+1. **먼저 ISS-048을 고친다(추천).** S1은 이번 반복 안에 해결하는 규칙이다. "ISS-048부터 developer로 수정해줘"라고 요청하고, 이어서 iPhone 설치를 시험한다.
+2. 그다음 게이트 B 결정을 기록한다. 예:
+   `/gate B 진행 S2 ISS-011 이월 승인`
+3. `/next`로 한 단계씩, 또는 `/next auto`로 다음 사람 게이트까지 진행한다.
 
 ## 3. iter-03 결과
 | 종료 조건 | 결과 |
@@ -29,6 +30,11 @@ claude
 | 3회 재발 없음 | 충족 |
 
 - scope ISS 16건 중 13건 해결, ISS-011·014·033은 실기기 확인 대기
+
+### 첫 네이티브 빌드 결과 (2026-12-25, 판정 이후)
+- 저장소 코드: **빌드 실패** (ISS-048). `react-native-worklets` 0.15.0·`react-native-reanimated` 4.9.0이 Expo SDK 58 지정 버전보다 높음
+- 임시 복사본에서 `npm install react-native-worklets@0.13.3 react-native-reanimated@4.7.1 --save-exact` 후: **빌드 성공**, iPhone 17 시뮬레이터에서 첫 화면 표시. 이 버전으로 jest는 아직 돌리지 않음
+- 첫 화면에서 본문 윗부분이 헤더와 겹침 (ISS-049, S3 제안): `loop/iter-03/screens/S01-privacy-iphone17-sim.png`
 
 ### iter-04 제안 범위 (게이트 B 승인 전까지는 제안)
 | 우선순위 | ISS |
@@ -42,24 +48,27 @@ claude
 
 ## 4. 사람이 할 일 / 답할 것
 - [ ] **게이트 B:** 선택지 1(이월 승인 + iter-04, 추천) 또는 선택지 2(환경 준비까지 대기)
-- [ ] **D4 (가장 급함):** iPhone·iPad의 iOS/iPadOS 버전. 확인 전에는 27로 업데이트하지 말 것 (§5)
+- [x] **D4:** iPhone·iPad 모두 27.3.1
+- [ ] **ISS-048 처리:** 게이트 B 전에 바로 수정(추천) 또는 iter-04로 이월
 - [ ] **ISS-041 처리:** iter-04에서 architect가 종료 응답 규칙을 다시 정함(추천) 또는 지금 에스컬레이션
 - [ ] **ISS-011 확인 방법:** 실기기에서만 닫기(추천). 설치가 안 되면 시뮬레이터로 대신할지 결정
 - **환경 준비** (iter-04 테스트 전까지)
   - [x] Xcode 26.6 설치, 라이선스·첫 실행 설정
-  - [ ] iOS 26.5 플랫폼: `xcodebuild -downloadPlatform iOS`
-  - [ ] CocoaPods: `sudo chown $(whoami):admin /usr/local/libexec` 뒤 `brew install cocoapods`
-  - [ ] Xcode 설정 > Accounts에 Apple 계정 추가 (무료 Personal Team, 7일마다 재설치)
-  - [ ] iPhone·iPad 연결, 개발자 모드 켜기
+  - [x] iOS 26.5 플랫폼·시뮬레이터
+  - [x] CocoaPods 1.17.0 (`~/.local/cocoapods`, 실행 파일 `~/.local/bin/pod`)
+  - [x] iPhone 15: 유선 연결, 신뢰, 개발자 모드
+  - [ ] 서명 인증서: 만들었지만 아직 유효하지 않음. Mac에 만료된(2023) Apple 중간 인증서만 있음 → https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer 를 받아 더블클릭해 로그인 키체인에 추가. 확인: `security find-identity -v -p codesigning`에 1개 표시
+  - [ ] iPhone에 앱 설치 시험 (ISS-048 수정 뒤)
+  - [ ] iPad: 유선 연결, 신뢰, 개발자 모드
   - [ ] Gemini 키: https://aistudio.google.com/app/apikey 에서 만들어 `proxy/.dev.vars`에 저장 (`.dev.vars.example` 복사). 채팅에 붙여넣지 말 것
   - [ ] Cloudflare 무료 계정 → `cd proxy && npx wrangler login`
 
 ## 5. 환경 사실 (이 Mac)
 - Intel x86_64, macOS 26.5.2
 - **Xcode 27 이상은 실행되지 않는다** (Apple silicon 전용). 26.6을 유지하고 App Store에서 업데이트하지 않는다.
-- Apple 지원 표에서 Xcode 26.6의 배포 대상은 iOS 26.5까지다. 기기가 iOS 27이면 설치·실행이 안 될 수 있다.
+- Apple 지원 표에서 Xcode 26.6의 배포 대상은 iOS 26.5까지다. 기기는 27.3.1이지만 iPhone 15의 연결과 개발용 디스크 이미지(DDI)는 Xcode 26.6에서 정상으로 확인했다. 앱 설치는 아직 시험하지 않았다.
 - Node v26.15.1 / npm: `~/.local/node`에 설치, `~/.local/bin`에 링크
-- Homebrew는 있으나 `/usr/local/libexec`가 root 소유라 막혔었다. `~/.zshrc`도 root 소유라 수정 불가
+- Homebrew로는 CocoaPods를 설치하지 않는다 (CLT가 2021년 버전이고 rust·llvm을 직접 컴파일하려 함). `~/.zshrc`도 root 소유라 수정 불가
 - Gemini CLI는 사용하지 않음 → 프레임워크는 Claude Code 단독
 - Android는 2026-12-24 범위 제외 (크로스플랫폼 구조는 유지)
 
