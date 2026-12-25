@@ -116,7 +116,7 @@ export function ListRow({ children, current = false, testID }: { children: React
   );
 }
 
-export const H1 = ({ children }: { children: React.ReactNode }) => <Text accessibilityRole="header" style={s.h1}>{children}</Text>;
+export const H1 = ({ children, testID }: { children: React.ReactNode; testID?: string }) => <Text testID={testID} accessibilityRole="header" style={s.h1}>{children}</Text>;
 export const H2 = ({ children }: { children: React.ReactNode }) => <Text accessibilityRole="header" style={s.h2}>{children}</Text>;
 export const P = ({ children, style, testID }: { children: React.ReactNode; style?: TextStyle; testID?: string }) => <Text testID={testID} style={[s.p, style]}>{children}</Text>;
 

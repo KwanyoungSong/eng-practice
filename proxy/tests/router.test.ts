@@ -37,9 +37,9 @@ describe("router", () => {
       expect(res.status).toBe(400);
     }
   });
-  it("400: JSON 아님 / userText 500자 초과 / history 25줄 초과", async () => {
+  it("400: JSON 아님 / userText 1000자 초과 / history 25줄 초과", async () => {
     expect((await mk().fetch(req("/v1/chat/turn", "not json"), ENV)).status).toBe(400);
-    expect((await mk().fetch(req("/v1/chat/turn", turnBody({ userText: "a".repeat(501) })), ENV)).status).toBe(400);
+    expect((await mk().fetch(req("/v1/chat/turn", turnBody({ userText: "a".repeat(1001) })), ENV)).status).toBe(400);
     const hist = Array.from({ length: 26 }, (_, i) => ({ speaker: i % 2 ? "user" : "ai", text: "x" }));
     expect((await mk().fetch(req("/v1/chat/turn", turnBody({ history: hist })), ENV)).status).toBe(400);
   });

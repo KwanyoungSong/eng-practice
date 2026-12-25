@@ -3,7 +3,7 @@ import * as SpeechMock from "../mocks/expo-speech";
 import * as SrMock from "../mocks/expo-speech-recognition";
 import * as FsMock from "../mocks/expo-file-system";
 import { DeviceStt, DeviceTts, mapSttError, MAX_LISTEN_MS, playQueue, SILENCE_MS, ttsTimeoutMs, VOICE_END_SILENCE_MS } from "../../src/services/speech";
-import { clearRecordings, recordingsDir } from "../../src/services/recordings";
+import { clearRecordings, playRecording, recordingsDir, stopRecordingPlayback } from "../../src/services/recordings";
 
 beforeEach(() => {
   SpeechMock.__reset();
@@ -121,6 +121,16 @@ describe("DeviceStt", () => {
 });
 
 describe("recordings", () => {
+  it("TASK-078 재생 멈춤: 재생 중이면 player 제거, 아니면 아무 일도 없음", () => {
+    const { createAudioPlayer } = jest.requireMock("expo-audio");
+    stopRecordingPlayback();
+    playRecording("file:///r.wav");
+    const player = createAudioPlayer.mock.results.at(-1).value;
+    expect(player.play).toHaveBeenCalledTimes(1);
+    stopRecordingPlayback();
+    stopRecordingPlayback();
+    expect(player.remove).toHaveBeenCalledTimes(1);
+  });
   it("cleanup 호출 시 폴더 비움", () => {
     const d = recordingsDir();
     FsMock.__addFile(d.uri, "a.wav");

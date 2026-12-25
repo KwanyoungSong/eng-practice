@@ -2,6 +2,7 @@
 import React from "react";
 import { View } from "react-native";
 import { ko } from "../i18n/ko";
+import { autosave } from "../services/autosave";
 import { useServices } from "../services/context";
 import { useSettingsStore } from "../state/settingsStore";
 import { useLessonSession } from "../state/lessonSession";
@@ -25,7 +26,7 @@ export function LessonStartScreen({ lessonId, focusKey = 0 }: { lessonId: string
 
   const start = async () => {
     startSession(lesson.id, settings.ttsRate, s.now());
-    await s.repos.progress.markInProgress(lesson.id);
+    await autosave("lesson in progress", () => s.repos.progress.markInProgress(lesson.id));
     const step = firstStep(plan);
     setStep(step);
     s.nav.push(routeForStep(lesson.id, step));

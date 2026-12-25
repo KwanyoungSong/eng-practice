@@ -1,10 +1,11 @@
 // 실시간 프롬프트 점검 (수동 전용, CI 아님) — 30-design §7, TASK-029
 // 사용: proxy/.dev.vars 에 GEMINI_API_KEY 를 넣고 `npm run eval:live`
-// 실제 Gemini 를 부르므로 무료 한도를 소모한다(대화 7개 + 피드백 1개 = 요청 8회, 한글 재시도가 생기면 더).
+// 실제 Gemini 를 부르므로 무료 한도를 소모한다(대화 8개 + 피드백 1개 = 요청 9회, 한글 재시도가 생기면 더).
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { GeminiProvider } from "../src/providers/gemini";
-import { handleTurn, TurnResponse } from "../src/handlers/turn";
+import type { GenerateRequest, LlmProvider } from "../src/providers/llm";
+import { endsWithQuestion, handleTurn, TurnResponse } from "../src/handlers/turn";
 import { handleFeedback } from "../src/handlers/feedback";
 import { normQuote } from "../src/handlers/common";
 import { History, Level, MAX_TURNS, Scenario } from "../src/validate";
@@ -46,7 +47,7 @@ function historyOf(opening: string, n: number): History {
   return h.slice(0, 1 + n * 2);
 }
 
-interface Case { name: string; id: string; user: string; expectAny?: string[]; expectClarification?: boolean; turnIndex?: number; check?: (r: TurnResponse, s: Scenario) => [string, boolean][] }
+interface Case { name: string; id: string; user: string; expectAny?: string[]; expectClarification?: boolean; turnIndex?: number; /** 끝내는 응답의 모델 원본에 질문이 없는지 본다 (ISS-034) */ rawEnding?: boolean; check?: (r: TurnResponse, s: Scenario) => [string, boolean][] }
 const CASES: Case[] = [
   { name: "recast: want change room", id: "INT-TRV-01", user: "Hi, I'm in room 512. I want change room.", expectAny: ["change rooms", "switch rooms", "move to another room", "different room"] },
   { name: "recast: AC not work", id: "INT-TRV-01", user: "Air conditioner is not work.", expectAny: ["isn't working", "not working", "doesn't work"] },
@@ -58,10 +59,28 @@ const CASES: Case[] = [
     check: (r) => [["wrap-up lead", /anything else|all set|is that everything|help you with/i.test(r.reply)]],
   },
   {
-    name: "turn 12 → goodbye without a question (ISS-008)", id: "INT-TRV-01", user: "No, that's all. Thank you.", turnIndex: 12,
+    name: "turn 12 → goodbye without a question (ISS-008)", id: "INT-TRV-01", user: "No, that's all. Thank you.", turnIndex: 12, rawEnding: true,
     check: (r) => [["no trailing question", !/\?\W*$/.test(r.reply)], ["shouldEnd", r.shouldEnd]],
   },
+  {
+    name: "turn 4 → early goodbye without a question (ISS-034)", id: "INT-TRV-01", turnIndex: 4, rawEnding: true,
+    user: "That's fine, I'll take the smaller room. Thank you so much for your help. Good night.",
+  },
 ];
+
+/** 후처리 전의 모델 응답을 함께 남긴다. 후처리 결과만 보면 끝내는 응답의 질문을 놓친다 */
+class RecordingProvider implements LlmProvider {
+  readonly id: string;
+  last: { reply?: string; shouldEnd?: boolean } | null = null;
+  constructor(private inner: LlmProvider) {
+    this.id = inner.id;
+  }
+  async generateJson<T>(req: GenerateRequest): Promise<T> {
+    const out = await this.inner.generateJson<T>(req);
+    this.last = out as { reply?: string; shouldEnd?: boolean };
+    return out;
+  }
+}
 
 async function main() {
   const vars = { ...loadDevVars(), ...process.env } as Record<string, string>;
@@ -69,7 +88,7 @@ async function main() {
     console.error("GEMINI_API_KEY 가 없습니다 (proxy/.dev.vars). 실행하지 않습니다.");
     process.exit(2);
   }
-  const provider = new GeminiProvider(vars.GEMINI_API_KEY);
+  const provider = new RecordingProvider(new GeminiProvider(vars.GEMINI_API_KEY));
   const model = vars.GEMINI_MODEL_TURN || toml("GEMINI_MODEL_TURN");
   let fail = 0;
   for (const c of CASES) {
@@ -86,9 +105,11 @@ async function main() {
       if (c.expectAny?.length) checks.push(["recast/expected phrase", c.expectAny.some((e) => r.reply.toLowerCase().includes(e))]);
       if (c.expectClarification) checks.push(["clarification", r.clarification]);
       checks.push(...(c.check?.(r, scenario) ?? []));
+      const raw = provider.last;
+      if (c.rawEnding) checks.push(["raw ending has no question", !(raw?.shouldEnd && endsWithQuestion(raw.reply ?? ""))]);
       const bad = checks.filter(([, ok]) => !ok);
       fail += bad.length ? 1 : 0;
-      console.log(`${bad.length ? "FAIL" : "PASS"} ${c.name} (${Date.now() - t0}ms)\n  reply: ${r.reply}\n  ${checks.map(([n, ok]) => `${ok ? "✓" : "✗"} ${n}`).join("  ")}`);
+      console.log(`${bad.length ? "FAIL" : "PASS"} ${c.name} (${Date.now() - t0}ms)\n  reply: ${r.reply}${c.rawEnding ? `\n  raw: ${raw?.reply} (shouldEnd=${raw?.shouldEnd}${raw?.shouldEnd ? "" : ", 모델이 끝내지 않음 - 실패 아님"})` : ""}\n  ${checks.map(([n, ok]) => `${ok ? "✓" : "✗"} ${n}`).join("  ")}`);
     } catch (e) {
       fail++;
       console.log(`ERROR ${c.name}: ${(e as Error).message}`);

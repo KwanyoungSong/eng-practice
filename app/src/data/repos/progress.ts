@@ -25,7 +25,7 @@ export class ProgressRepo {
     );
   }
 
-  /** [가정] 레슨 완료 = 피드백 화면 도달 */
+  /** 레슨 완료 = 사용자 발화가 1개 이상인 대화의 피드백을 받음 (iter-03 ADR-019) */
   async markCompleted(lessonId: string, at = new Date().toISOString()) {
     await this.db.runAsync(
       `INSERT INTO lesson_progress (user_id, lesson_id, status, completed_count, last_completed_at) VALUES (?, ?, 'completed', 1, ?)

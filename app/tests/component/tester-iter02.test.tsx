@@ -12,19 +12,9 @@ import { makeServices, renderWith, resetStores } from "../helpers/services";
 import { setWindow } from "../helpers/window";
 import { useLessonSession } from "../../src/state/lessonSession";
 import { useConversationSession } from "../../src/state/conversationSession";
-import { execFileSync } from "node:child_process";
-import * as path from "node:path";
+import { loadProxy } from "../helpers/proxy";
 
-/** 프록시 소스를 esbuild로 묶어 그대로 실행한다 (전제: proxy/ 에서 npm install 완료) */
-const PROXY = path.resolve(__dirname, "../../../proxy");
-function loadProxy(): any {
-  const entry = 'export * from "./src/router"; export * from "./src/providers/fake"; export { MAX_USER_TEXT } from "./src/validate";';
-  const js = execFileSync(path.join(PROXY, "node_modules/.bin/esbuild"), ["--bundle", "--format=cjs", "--platform=neutral", "--main-fields=module,main", "--loader=ts"], { cwd: PROXY, input: entry, encoding: "utf8", maxBuffer: 1e8 });
-  const mod = { exports: {} as any };
-  new Function("module", "exports", js)(mod, mod.exports);
-  return mod.exports;
-}
-const { createApp, FakeProvider, MAX_USER_TEXT } = loadProxy();
+const { createApp, FakeProvider } = loadProxy();
 
 beforeEach(() => { resetStores(); setWindow(390, 844); });
 const S = () => useConversationSession.getState();
@@ -94,7 +84,7 @@ describe("TC-008-2x 앱 ↔ 실제 프록시 라우터 (ISS-006·008·009)", () 
     const m = await setup("INT-TRV-01", { api: p.api });
     // 분당 약 130단어로 60초 = 130단어
     const long = Array.from({ length: 26 }, () => "the air conditioner is broken").join(" ");
-    expect(long.length).toBeGreaterThan(MAX_USER_TEXT);
+    expect(long.length).toBeGreaterThan(500);
     await say(m, long);
     if (S().status === "speaking") await act(async () => m.tts.finish());
     const canContinue = !!screen.queryByTestId("rp-retry") || !(screen.getByTestId("rp-mic").props.accessibilityState?.disabled);

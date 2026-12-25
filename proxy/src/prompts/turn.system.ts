@@ -33,11 +33,14 @@ export function goalBlock(s: Scenario): string {
   ].join("\n");
 }
 
-/** ⑦ 턴 단계 절 (iter-02 30-design §7.2 문구 그대로) */
+/** 12턴 전에 끝낼 때도 질문 없이 (iter-03 30-design §7, ADR-022) */
+const EARLY_END = `If you end the conversation in this reply ("shouldEnd": true), say only a short goodbye with no question.`;
+
+/** ⑦ 턴 단계 절 (iter-02 §7.2, iter-03 §7 문구 그대로) */
 export function phaseBlock(phase: TurnPhase, n: number, max: number, closingPrompt: string): string {
   switch (phase) {
     case "open":
-      return [`# 7. Turn status`, `This is turn ${n} of ${max}. Keep the scene going unless all success criteria are already met.`].join("\n");
+      return [`# 7. Turn status`, `This is turn ${n} of ${max}. Keep the scene going unless all success criteria are already met.`, EARLY_END].join("\n");
     case "closing":
       return [
         `# 7. Wrap-up turn`,
@@ -45,6 +48,7 @@ export function phaseBlock(phase: TurnPhase, n: number, max: number, closingProm
         `If the user has not finished the goal and closed the conversation yet, lead them to wrap up now with this line or a natural variation of it: "${closingPrompt}"`,
         `If you already said that line, do not repeat it; respond naturally and help the user close the conversation.`,
         `Do not say goodbye first unless the user has already done so.`,
+        EARLY_END,
       ].join("\n");
     case "final":
       return [

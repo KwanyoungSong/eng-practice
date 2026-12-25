@@ -17,6 +17,8 @@ export interface RecordingsService {
   dirUri(): string | undefined;
   clear(): number;
   play(uri: string): void;
+  /** 내 목소리 재생 멈춤. 재생 중이 아니면 아무 일도 없다 */
+  stop(): void;
 }
 export interface AppServices {
   db: Db;

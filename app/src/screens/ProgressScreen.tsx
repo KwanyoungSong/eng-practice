@@ -4,6 +4,7 @@ import { Text, View } from "react-native";
 import { ko } from "../i18n/ko";
 import { useServices } from "../services/context";
 import { LEVELS, SITUATIONS } from "../content/schema";
+import { localDay } from "../lib/date";
 import { useLoad } from "../components/useLoad";
 import { Button, H1, H2, ListItem, P, Screen, theme, TwoPane, useLayout } from "../components/ui";
 
@@ -54,7 +55,7 @@ export function ProgressScreen({ focusKey = 0 }: { focusKey?: number }) {
       {data.recent.length === 0 ? <P testID="pg-none">{ko.progress.none}</P> : data.recent.map((c) => (
         <ListItem key={c.id} testID={`pg-conv-${c.id}`} onPress={() => s.nav.push(`/progress/conversation/${c.id}`)}>
           <Text>{titleOf(c.lessonId)}</Text>
-          <Text style={{ color: theme.sub }}>{`${c.startedAt.slice(0, 10)} · ${c.turnCount}턴`}</Text>
+          <Text style={{ color: theme.sub }}>{`${localDay(new Date(c.startedAt))} · ${c.turnCount}턴`}</Text>
         </ListItem>
       ))}
     </View>

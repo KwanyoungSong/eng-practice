@@ -2,12 +2,13 @@
 import React, { useEffect, useRef } from "react";
 import { View } from "react-native";
 import { ko } from "../i18n/ko";
+import { autosave } from "../services/autosave";
 import { useServices } from "../services/context";
 import { useLessonSession } from "../state/lessonSession";
 import { useConversationSession } from "../state/conversationSession";
 import { cardCandidates } from "../lib/cards";
 import { addDays } from "../lib/date";
-import { Button, H1, P, Screen, useLayout } from "../components/ui";
+import { Button, H1, P, Screen, theme, useLayout } from "../components/ui";
 import { useLesson } from "../components/useLesson";
 
 export function DoneScreen({ lessonId }: { lessonId: string }) {
@@ -27,11 +28,16 @@ export function DoneScreen({ lessonId }: { lessonId: string }) {
       const today = s.today();
       let created = 0;
       for (const c of cardCandidates(lesson, sess.feedback?.corrections ?? [], sess.shadowResults))
-        if (await s.repos.reviews.create(c, today)) created++;
+        if (await autosave("review card", () => s.repos.reviews.create(c, today))) created++;
       const secs = sess.elapsedSeconds(s.now());
-      await s.repos.study.addSeconds(today, secs);
-      s.recordings.clear(); // NFR-05b 레슨 종료 시 녹음 삭제
-      useLessonSession.getState().setWrapup({ created, minutes: Math.round(secs / 60) });
+      await autosave("study time", () => s.repos.study.addSeconds(today, secs));
+      try {
+        s.recordings.clear(); // NFR-05b 레슨 종료 시 녹음 삭제
+      } catch {
+        // 못 지운 녹음은 다음 앱 시작 때 지운다 (createServices)
+      }
+      const { setWrapup, saveFailed } = useLessonSession.getState();
+      setWrapup({ created, minutes: Math.round(secs / 60), completed: sess.feedback !== null, saveFailed });
     })();
   }, [lesson, s]);
 
@@ -54,6 +60,8 @@ export function DoneScreen({ lessonId }: { lessonId: string }) {
           {summary.created > 0 && <P testID="done-next">{ko.done.nextReview(addDays(s.today(), 1))}</P>}
         </View>
       </View>
+      {!summary.completed && <P testID="done-incomplete" style={{ color: theme.sub }}>{ko.done.incomplete}</P>}
+      {summary.saveFailed && <P testID="done-save-failed" style={{ color: theme.retry }}>{ko.done.saveFailed}</P>}
       <Button testID="done-home" label={ko.common.home} onPress={home} />
     </Screen>
   );

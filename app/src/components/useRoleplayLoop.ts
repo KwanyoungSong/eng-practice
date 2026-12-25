@@ -1,13 +1,15 @@
 // 역할극 턴 루프 (iter-02 30-design §8.2, ADR-011): 자동 전송·고치기 창·오류/재시도·지연 계측.
+// iter-03: 발화 0개 종료(ADR-019), 긴 발화는 고치기 창으로(ADR-017), 저장 실패는 대화를 막지 않음(ADR-021).
 // 화면(RoleplayScreen)은 레이아웃과 표시만 맡고, 대화 상태는 conversationSession 에 있다.
 import { useEffect, useRef, useState } from "react";
 import { ko } from "../i18n/ko";
+import { autosave } from "../services/autosave";
 import { useServices } from "../services/context";
 import { useSettingsStore } from "../state/settingsStore";
 import { useLessonSession } from "../state/lessonSession";
 import { Line, useConversationSession } from "../state/conversationSession";
 import type { EndReason } from "../data/repos/conversation";
-import { TutorApiError } from "../services/tutorApi";
+import { MAX_USER_TEXT, TutorApiError } from "../services/tutorApi";
 import { ListenHandle, VOICE_END_SILENCE_MS } from "../services/speech";
 import { routeForStep } from "../lib/lessonFlow";
 import { turnLatency } from "../lib/latency";
@@ -29,6 +31,13 @@ export interface RoleplayLoop {
   editing: boolean;
   draft: string;
   setDraft(t: string): void;
+  /** draft 가 발화 상한을 넘음 → 보낼 수 없음 */
+  tooLong: boolean;
+  /** 발화 0개로 끝내려 함 → 계속하기/나가기 안내 */
+  noTurns: boolean;
+  dismissNoTurns(): void;
+  /** 피드백 없이 마무리(S16)로 */
+  leave(): void;
   start(): Promise<void>;
   listen(): void;
   /** "다 말했어요" */
@@ -54,6 +63,8 @@ export function useRoleplayLoop(lesson: Lesson | undefined, level: Level): Rolep
   const [canEdit, setCanEdit] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
+  const [noTurns, setNoTurns] = useState(false);
+  const tooLong = draft.trim().length > MAX_USER_TEXT;
 
   const cid = useRef<string | null>(null);
   const starting = useRef(false);
@@ -90,11 +101,14 @@ export function useRoleplayLoop(lesson: Lesson | undefined, level: Level): Rolep
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const save = (l: Line) => {
+  /** 실패해도 reject하지 않는다 (autosave). 대화 기록을 만들지 못했으면(cid 없음) 저장하지 않는다 */
+  const save = (l: Line): Promise<unknown> => {
     const id = cid.current;
     if (!id) return Promise.resolve();
-    const p = saves.current.then(() => s.repos.conversations.addUtterance(id, { speaker: l.speaker, text: l.text, inputMode: l.inputMode, sttRaw: l.sttRaw }));
-    saves.current = p.catch(() => {});
+    const p = saves.current.then(() =>
+      autosave("utterance", () => s.repos.conversations.addUtterance(id, { speaker: l.speaker, text: l.text, inputMode: l.inputMode, sttRaw: l.sttRaw })),
+    );
+    saves.current = p;
     return p;
   };
   const saveUnsaved = async () => {
@@ -113,19 +127,43 @@ export function useRoleplayLoop(lesson: Lesson | undefined, level: Level): Rolep
     });
   };
 
-  const end = async (reason: EndReason) => {
-    if (!lesson || !st().transition("ended")) return;
+  /** 진행 중인 요청·듣기·재생을 모두 멈춘다 */
+  const halt = () => {
     invalidate();
     setThinking(false);
     setCanEdit(false);
-    setEditing(false);
     handle.current?.cancel();
     s.tts.stop();
+  };
+
+  const end = async (reason: EndReason) => {
+    if (!lesson || st().status === "ended") return;
+    if (st().turns === 0) {
+      // 한마디도 하지 않은 대화는 피드백할 것이 없다: 끝내지 않고 묻는다 (고치던 문장은 그대로 둔다)
+      halt();
+      st().transition("idle");
+      setNoTurns(true);
+      return;
+    }
+    if (!st().transition("ended")) return;
+    halt();
+    setEditing(false);
     await saveUnsaved(); // 전송 중에 끝내도 이미 한 말은 남긴다
     await saves.current;
-    if (cid.current) await s.repos.conversations.end(cid.current, reason, st().turns, st().hintsUsed);
+    const id = cid.current;
+    if (id) await autosave("conversation end", () => s.repos.conversations.end(id, reason, st().turns, st().hintsUsed));
     useLessonSession.getState().setStep("feedback");
     s.nav.push(routeForStep(lesson.id, "feedback"));
+  };
+
+  /** conversations.end()를 부르지 않는다 → 발화 없는 대화는 최근 기록에 나오지 않는다 */
+  const leave = () => {
+    if (!lesson || !st().transition("ended")) return;
+    halt();
+    setNoTurns(false);
+    setEditing(false);
+    useLessonSession.getState().setStep("wrapup");
+    s.nav.push(routeForStep(lesson.id, "wrapup"));
   };
 
   const start = async () => {
@@ -133,11 +171,12 @@ export function useRoleplayLoop(lesson: Lesson | undefined, level: Level): Rolep
     starting.current = true;
     const my = ++seq.current;
     if (useSettingsStore.getState().settings.inputMode === "voice") {
-      const issue = await checkMic(s.stt, s.isOnline);
+      const issue = await checkMic(s.stt, s.isOnline).catch(() => null); // 확인하지 못하면 말하기를 누를 때 드러난다
       if (my !== seq.current) return;
       if (issue) setMicIssue(issue);
     }
-    const id = await s.repos.conversations.start(lesson.id, level);
+    // 실패하면 기록 없이 대화만 진행한다
+    const id = (await autosave("conversation start", () => s.repos.conversations.start(lesson.id, level))) ?? null;
     if (my !== seq.current) return;
     cid.current = id;
     useLessonSession.getState().setConversation(id);
@@ -227,6 +266,15 @@ export function useRoleplayLoop(lesson: Lesson | undefined, level: Level): Rolep
             st().noteClarification(true);
             return;
           }
+          if (text.length > MAX_USER_TEXT) {
+            // 말한 내용을 잘라 버리지 않고 줄여서 보내게 한다
+            turnLatency.cancel();
+            st().transition("idle");
+            sttRaw.current = text;
+            setDraft(text);
+            setEditing(true);
+            return;
+          }
           if (!turnLatency.pending) turnLatency.speechEnd(); // 자동 종료: 결과를 받은 시각
           void send({ speaker: "user", text, inputMode: "voice", sttRaw: text });
         },
@@ -266,13 +314,15 @@ export function useRoleplayLoop(lesson: Lesson | undefined, level: Level): Rolep
     setEditing(false);
   };
 
-  const sendText = () =>
+  const sendText = () => {
+    if (tooLong) return;
     void send({ speaker: "user", text: draft.trim(), inputMode: editing ? "edited" : "text", sttRaw: editing ? sttRaw.current : null });
+  };
 
   const retry = () => {
     const p = st().pending;
     if (p && st().transition("sending")) void requestTurn(p.text, 0);
   };
 
-  return { online, thinking, emptyMsg, sayThis, micIssue, setMicIssue, canEdit, editing, draft, setDraft, start, listen, stopListening, sendText, edit, cancelEdit, retry, end };
+  return { online, thinking, emptyMsg, sayThis, micIssue, setMicIssue, canEdit, editing, draft, setDraft, tooLong, noTurns, dismissNoTurns: () => setNoTurns(false), leave, start, listen, stopListening, sendText, edit, cancelEdit, retry, end };
 }

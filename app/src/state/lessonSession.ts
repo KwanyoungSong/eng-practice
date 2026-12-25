@@ -7,7 +7,8 @@ import type { TtsRate } from "../data/repos/settings";
 
 export interface ShadowResult { score: number; verdict: Verdict; bestScore: number; recognized: string }
 
-export interface WrapupSummary { created: number; minutes: number }
+/** completed: 피드백까지 마쳤음 / saveFailed: 레슨 중 자동 저장이 하나라도 실패 */
+export interface WrapupSummary { created: number; minutes: number; completed: boolean; saveFailed: boolean }
 
 export interface LessonSessionState {
   lessonId: string | null;
@@ -22,6 +23,8 @@ export interface LessonSessionState {
   /** 마무리(S16) 1회 실행 표시와 저장된 요약 — 다시 들어와도 카드·시간을 또 기록하지 않는다 (ISS-021) */
   wrapupStarted: boolean;
   wrapup: WrapupSummary | null;
+  /** 자동 저장 실패가 있었음 (iter-03 ADR-021). start()·reset()에서 false */
+  saveFailed: boolean;
   startedAtMs: number | null;
   /** 앱 백그라운드 시간 (학습 시간에서 뺀다, 30-design §5.2) */
   pausedMs: number;
@@ -40,11 +43,12 @@ export interface LessonSessionState {
   /** 처음이면 true (이후 호출은 false) */
   beginWrapup(): boolean;
   setWrapup(w: WrapupSummary): void;
+  markSaveFailed(): void;
   reset(): void;
 }
 
 const initial = {
-  lessonId: null, step: null, rate: 1.0 as TtsRate, shadowResults: {}, recordingUris: [], conversationId: null, feedback: null, wrapupStarted: false, wrapup: null, startedAtMs: null, pausedMs: 0, bgSinceMs: null as number | null,
+  lessonId: null, step: null, rate: 1.0 as TtsRate, shadowResults: {}, recordingUris: [], conversationId: null, feedback: null, wrapupStarted: false, wrapup: null, saveFailed: false, startedAtMs: null, pausedMs: 0, bgSinceMs: null as number | null,
 };
 
 export const useLessonSession = create<LessonSessionState>((set, get) => ({
@@ -78,5 +82,6 @@ export const useLessonSession = create<LessonSessionState>((set, get) => ({
     return true;
   },
   setWrapup: (wrapup) => set({ wrapup }),
+  markSaveFailed: () => set({ saveFailed: true }),
   reset: () => set({ ...initial }),
 }));

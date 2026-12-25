@@ -2,7 +2,8 @@
 import { z } from "zod";
 
 export const MAX_BODY_BYTES = 32 * 1024;
-export const MAX_USER_TEXT = 500;
+/** 발화 상한 (iter-03 ADR-017). 앱 services/tutorApi.ts 의 같은 이름 상수와 값이 같아야 한다 */
+export const MAX_USER_TEXT = 1000;
 /** 대화 최대 턴 (scenario.maxTurns·turnIndex 상한) */
 export const MAX_TURNS = 12;
 /** 시작 대사 1 + 턴마다 사용자·AI 2줄 (iter-02 ADR-010) */
@@ -52,7 +53,8 @@ export const FeedbackRequestSchema = z.strictObject({
   scenario: ScenarioSchema,
   /** 앱은 항상 보낸다. 배포 시점이 다른 옛 앱을 위해 선택 필드 */
   targetExpressions: TargetExpressionsSchema.optional(),
-  history: HistorySchema.min(1),
+  /** 사용자 발화가 없으면 피드백할 것이 없다 (iter-03 ADR-019) */
+  history: HistorySchema.min(1).refine((h) => h.some((x) => x.speaker === "user"), "history needs a user utterance"),
   hintsUsed: z.number().int().min(0).max(100),
 });
 

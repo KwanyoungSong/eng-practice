@@ -3,6 +3,9 @@
 import * as Network from "expo-network";
 import type { Lesson, Level } from "../content/schema";
 
+/** 사용자 발화 상한. proxy/src/validate.ts 의 MAX_USER_TEXT 와 같은 값 (iter-03 ADR-017) */
+export const MAX_USER_TEXT = 1000;
+
 export type ApiErrorCode =
   | "INVALID_REQUEST" | "UNAUTHORIZED" | "PAYLOAD_TOO_LARGE" | "RATE_LIMITED" | "QUOTA_EXCEEDED"
   | "UPSTREAM_ERROR" | "UPSTREAM_BAD_OUTPUT" | "UPSTREAM_TIMEOUT" | "INTERNAL" | "NETWORK_OFFLINE";

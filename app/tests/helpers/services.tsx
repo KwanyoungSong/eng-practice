@@ -59,7 +59,7 @@ export async function makeServices(over: Partial<AppServices> = {}) {
   const tts = new FakeTts();
   const stt = new FakeStt();
   const api = { turn: jest.fn(), hint: jest.fn(), feedback: jest.fn() };
-  const recordings = { dirUri: () => "file:///cache/recordings", clear: jest.fn(() => 0), play: jest.fn() };
+  const recordings = { dirUri: () => "file:///cache/recordings", clear: jest.fn(() => 0), play: jest.fn(), stop: jest.fn() };
   const s: AppServices = {
     db, repos, setRepos: (r) => { s.repos = r; },
     content: new BundledContentSource(), diagnosis: loadDiagnosis(), routine: loadRoutine(),

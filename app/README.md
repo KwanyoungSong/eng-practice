@@ -3,9 +3,11 @@
 대상 기기: iPhone · iPad. (Android는 2026-12-24 결정으로 대상에서 제외. 코드는 Expo 크로스플랫폼 구조를 유지한다.)
 
 ## 개발 명령
+준비: `cd app && npm install`. 앱 테스트는 이것만 있으면 된다(프록시 소스도 앱의 esbuild로 묶으므로 `proxy/`의 `npm install`은 필요 없다. 두 폴더의 zod 주 버전은 같게 유지한다).
+
 | 목적 | 명령 |
 |------|------|
-| 단위·컴포넌트 테스트 | `npm test` |
+| 단위·컴포넌트 테스트 | `npm test` (옵션 불필요. 제한 시간 30초와 시간대 Asia/Seoul은 jest 설정에 있다. 새 환경 확인은 `npm test -- --no-cache`) |
 | 타입 검사 | `npm run typecheck` |
 | 콘텐츠 검증 | `npm run validate:content` |
 | 레슨 JSON 재생성 (21-lessons.md → content/) | `npx tsx scripts/build-lessons.ts` |

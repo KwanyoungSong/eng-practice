@@ -5,7 +5,7 @@ import { openRepos, Repos } from "../data/repos";
 import { BundledContentSource, loadDiagnosis, loadRoutine } from "../content/source";
 import { DeviceStt, DeviceTts } from "./speech";
 import { defaultIsOnline, TutorApiClient } from "./tutorApi";
-import { clearRecordings, playRecording, recordingsDir } from "./recordings";
+import { clearRecordings, playRecording, recordingsDir, stopRecordingPlayback } from "./recordings";
 import { FreeEntitlements } from "./entitlements";
 import { localDay } from "../lib/date";
 import type { AppServices, Nav } from "./context";
@@ -33,7 +33,7 @@ export async function createServices(nav: Nav): Promise<AppServices> {
     stt: new DeviceStt(),
     api: new TutorApiClient({ baseUrl: PROXY_URL, appToken: APP_TOKEN }),
     isOnline: defaultIsOnline,
-    recordings: { dirUri: () => recordingsDir().uri, clear: clearRecordings, play: playRecording },
+    recordings: { dirUri: () => recordingsDir().uri, clear: clearRecordings, play: playRecording, stop: stopRecordingPlayback },
     entitlements: FreeEntitlements,
     openSettings: () => void Linking.openSettings(),
     nav,

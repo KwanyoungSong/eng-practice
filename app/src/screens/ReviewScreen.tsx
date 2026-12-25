@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { ko } from "../i18n/ko";
+import { autosave } from "../services/autosave";
 import { useServices } from "../services/context";
 import { useSettingsStore } from "../state/settingsStore";
 import { useLessonSession } from "../state/lessonSession";
@@ -23,16 +24,25 @@ export function ReviewScreen({ from, lessonId }: { from?: string; lessonId?: str
   const mic = useMicCheck();
   const [cards, setCards] = useState<ReviewCard[] | null>(null);
   const [idx, setIdx] = useState(0);
-  const [res, setRes] = useState<{ r: CompareResult; card: ReviewCard } | null>(null);
+  const [res, setRes] = useState<{ r: CompareResult; /** 저장 실패면 null */ card: ReviewCard | null } | null>(null);
   const [listening, setListening] = useState(false);
   const [again, setAgain] = useState(false);
   const handle = useRef<ListenHandle | null>(null);
+  const stopPlayback = () => {
+    s.tts.stop();
+    s.recordings.stop();
+  };
   useEffect(() => {
     s.repos.reviews.due(s.today()).then(setCards);
-    return () => handle.current?.cancel();
+    return () => {
+      handle.current?.cancel();
+      stopPlayback();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s]);
 
   const finish = () => {
+    stopPlayback();
     if (from === "routine" && lessonId) {
       setStep("listen");
       s.nav.replace(routeForStep(lessonId, "listen"));
@@ -51,6 +61,7 @@ export function ReviewScreen({ from, lessonId }: { from?: string; lessonId?: str
   const card = cards[idx];
   const speak = () => {
     if (!mic.micOk) return mic.setIssue(mic.issue);
+    stopPlayback(); // 정답 음성이 내 발화로 채점되지 않게 (iter-03 §8.2)
     setListening(true);
     setAgain(false);
     handle.current = s.stt.listen({
@@ -60,8 +71,8 @@ export function ReviewScreen({ from, lessonId }: { from?: string; lessonId?: str
         const lesson = await s.content.getLesson(card.sourceLessonId).catch(() => null); // 레슨이 없으면 문장만으로 비교
         const hints = lesson ? compareHintsFor(lesson, card.backEn) : {};
         const r = compareSentence(card.backEn, text, hints.aliases, hints.wildcards);
-        const updated = await s.repos.reviews.applyResult(card.id, r.score, s.today());
-        setRes({ r, card: updated });
+        const updated = await autosave("review result", () => s.repos.reviews.applyResult(card.id, r.score, s.today()));
+        setRes({ r, card: updated ?? null });
       },
       onError: (code) => {
         setListening(false);
@@ -72,6 +83,7 @@ export function ReviewScreen({ from, lessonId }: { from?: string; lessonId?: str
     }, { endSilenceMs: VOICE_END_SILENCE_MS });
   };
   const next = () => {
+    stopPlayback();
     setRes(null);
     if (idx + 1 < cards.length) setIdx(idx + 1);
     else finish();
@@ -82,7 +94,7 @@ export function ReviewScreen({ from, lessonId }: { from?: string; lessonId?: str
       <H1>{`${ko.review.title} ${idx + 1}/${cards.length}`}</H1>
       <P testID="review-front" style={{ fontSize: 20, fontWeight: "700" }}>{card.frontKo}</P>
       <P style={{ color: theme.sub }}>{card.contextKo}</P>
-      <Button kind="secondary" testID="review-listen" label={ko.review.listen} onPress={() => s.tts.speak(card.backEn, { rate: settings.ttsRate, voiceId: settings.ttsVoiceId, onDone: () => {} })} />
+      <Button kind="secondary" testID="review-listen" label={ko.review.listen} disabled={listening} onPress={() => s.tts.speak(card.backEn, { rate: settings.ttsRate, voiceId: settings.ttsVoiceId, onDone: () => {} })} />
       {!res && <Button testID="review-speak" label={listening ? ko.roleplay.listening : ko.review.speak} disabled={listening} onPress={speak} />}
       {again && <P testID="review-empty" style={{ color: theme.retry }}>{ko.review.sayAgain}</P>}
       {res && (
@@ -90,7 +102,7 @@ export function ReviewScreen({ from, lessonId }: { from?: string; lessonId?: str
           <VerdictBadge verdict={res.r.verdict} score={res.r.score} />
           <P>{`${ko.review.answer}: ${card.backEn}`}</P>
           <WordDiff result={res.r} />
-          <P testID="review-next-date">{ko.review.nextDate(res.card.nextReviewDate)}</P>
+          {res.card ? <P testID="review-next-date">{ko.review.nextDate(res.card.nextReviewDate)}</P> : <P testID="review-save-failed" style={{ color: theme.retry }}>{ko.review.saveFailed}</P>}
           <Button testID="review-next" label={idx + 1 < cards.length ? ko.review.next : ko.review.finish} onPress={next} />
         </View>
       )}

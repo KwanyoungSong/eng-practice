@@ -76,7 +76,7 @@ describe("TASK-049 턴 단계", () => {
     const mid = await call(new FakeProvider([out]), "/v1/chat/turn", turnBody({ turnIndex: 11 }));
     expect(mid.body).toMatchObject({ reply: "Take care. Anything else?", shouldEnd: false });
   });
-  it("프롬프트 버전", () => expect(PROMPT_VERSION).toBe("2026-12-25.1"));
+  it("프롬프트 버전", () => expect(PROMPT_VERSION).toBe("2026-12-25.2"));
 });
 
 describe("TASK-050 피드백", () => {

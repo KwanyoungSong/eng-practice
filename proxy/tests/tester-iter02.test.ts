@@ -67,9 +67,9 @@ describe("TC-P-22 계약 경계", () => {
     expect(await status(body({ turnIndex: 12 }))).toBe(200);
     for (const b of [body({ turnIndex: 0 }), body({ turnIndex: 13 }), body({}, { maxTurns: 13 }), body({ history: [] })]) expect(await status(b)).toBe(400);
   });
-  it("userText 500자 200 / 501자 400 (재시도 불가)", async () => {
-    expect(await status(body({ userText: "a".repeat(500) }))).toBe(200);
-    const r = await call(new FakeProvider([reply("x")]), "/v1/chat/turn", body({ userText: "a".repeat(501) }));
+  it("userText 1000자 200 / 1001자 400 (재시도 불가)", async () => {
+    expect(await status(body({ userText: "a".repeat(1000) }))).toBe(200);
+    const r = await call(new FakeProvider([reply("x")]), "/v1/chat/turn", body({ userText: "a".repeat(1001) }));
     expect(r).toMatchObject({ status: 400, body: { error: { code: "INVALID_REQUEST", retryable: false } } });
   });
   it("짧은 maxTurns에서도 단계가 정의됨 (1·2·3)", () => {

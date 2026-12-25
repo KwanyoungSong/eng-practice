@@ -123,6 +123,11 @@ export const ko = {
     startNeedsNet: "인터넷 연결 필요",
     you: "나",
     placeholder: "영어로 입력하세요",
+    tooLong: (max: number, n: number) => `문장이 길어요. ${max}자까지 보낼 수 있어요 (지금 ${n}자)`,
+    hintLoading: "힌트를 불러오는 중…",
+    noTurns: "아직 말한 문장이 없어요. 한 문장이라도 말하면 피드백을 받을 수 있어요.",
+    noTurnsContinue: "대화 계속하기",
+    noTurnsLeave: "대화 없이 마무리하기",
   },
   errors: {
     INVALID_REQUEST: "요청에 문제가 있어요",
@@ -151,6 +156,8 @@ export const ko = {
     explainKo: "한국어로 설명",
     sayAgain: "다시 말해 보기",
     sayAgainPrompt: "한국어 뜻을 보고 고친 문장을 말해 보세요",
+    sayAgainNoMeaning: (original: string) => `내 문장을 고쳐서 다시 말해 보세요 — “${original}”`,
+    sayingNow: "말하는 중…",
     sayAgainEmpty: "다시 말해 주세요",
     noCorrections: "교정할 표현이 없어요",
     alternative: "더 나은 표현",
@@ -163,6 +170,8 @@ export const ko = {
     title: "오늘 학습 완료",
     newCards: (n: number) => `새 복습 카드 ${n}개`,
     nextReview: (d: string) => `다음 복습일: ${d}`,
+    incomplete: "AI 대화 피드백까지 마치면 이 레슨이 완료로 표시돼요.",
+    saveFailed: "일부 기록을 저장하지 못했어요. 저장 공간을 확인해 주세요.",
     studied: (m: number) => `학습 시간 약 ${m}분`,
   },
   review: {
@@ -179,6 +188,7 @@ export const ko = {
     cardsEmpty: "아직 복습 카드가 없어요",
     created: (d: string) => `생성 ${d}`,
     source: (s: string) => `출처 ${s}`,
+    saveFailed: "기록을 저장하지 못했어요",
     confirmDelete: "이 카드를 삭제할까요?",
   },
   progress: {

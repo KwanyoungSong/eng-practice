@@ -44,6 +44,8 @@
   "private": true,
   "jest": {
     "preset": "jest-expo",
+    "testTimeout": 30000,
+    "globalSetup": "<rootDir>/tests/globalSetup.js",
     "testMatch": [
       "<rootDir>/tests/**/*.test.ts?(x)"
     ],

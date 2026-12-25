@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { ko } from "../i18n/ko";
+import { autosave } from "../services/autosave";
 import { useServices } from "../services/context";
 import { useSettingsStore } from "../state/settingsStore";
 import { useLessonSession } from "../state/lessonSession";
@@ -13,10 +14,11 @@ import { ListenHandle, VOICE_END_SILENCE_MS } from "../services/speech";
 import { routeForStep } from "../lib/lessonFlow";
 import type { Lesson } from "../content/schema";
 import { Button, H1, H2, ListItem, P, Screen, theme, TwoPane, useLayout } from "../components/ui";
-import { KoreanNote } from "../components/KoreanNote";
+import { CorrectionBody, CriteriaList, GoodPoint, NoCorrections } from "../components/FeedbackParts";
 import { checkMic, MicIssue, MicPermissionModal } from "../components/MicPermissionModal";
 import { useLesson } from "../components/useLesson";
 
+const HANGUL_RE = /[가-힣]/;
 const RESULT_COLOR = { success: theme.pass, almost: theme.almost, retry: theme.retry };
 
 export function FeedbackScreen({ lessonId }: { lessonId: string }) {
@@ -31,7 +33,8 @@ export function FeedbackScreen({ lessonId }: { lessonId: string }) {
   const [selected, setSelected] = useState(0);
   const [koOpen, setKoOpen] = useState<Set<number>>(new Set());
   /** 다시 말해 보기: empty = 빈 인식·일시 오류 (점수 없음) */
-  const [retry, setRetry] = useState<Record<number, { phase: "listening" } | { phase: "empty" } | { phase: "done"; score: number }>>({});
+  const [retry, setRetry] = useState<Record<number, { phase: "empty" } | { phase: "done"; score: number }>>({});
+  /** 말하는 중인 교정 (버튼을 누른 때부터 듣기가 끝날 때까지) */
   const [sayingIdx, setSayingIdx] = useState<number | null>(null);
   const [micIssue, setMicIssue] = useState<MicIssue | null>(null);
   const handle = useRef<ListenHandle | null>(null);
@@ -49,11 +52,15 @@ export function FeedbackScreen({ lessonId }: { lessonId: string }) {
       const r: FeedbackResponse = await s.api.feedback({ lesson: l, level, history, hintsUsed: conv.hintsUsed });
       const data = { ...r, goodPoint: { quote: r.goodPoint.quote ?? "", explanationKo: r.goodPoint.explanationKo } };
       setFeedback(data);
-      if (conversationId) {
-        await s.repos.conversations.saveFeedback(conversationId, data);
-        correctionIds.current = ((await s.repos.conversations.get(conversationId))?.corrections ?? []).map((c) => c.id);
-      }
-      await s.repos.progress.markCompleted(l.id); // [가정] 레슨 완료 = 피드백 표시
+      // 저장은 각각 따로: 하나가 실패해도 나머지를 저장하고 피드백은 그대로 보인다 (iter-03 ADR-021)
+      if (conversationId)
+        correctionIds.current =
+          (await autosave("feedback", async () => {
+            await s.repos.conversations.saveFeedback(conversationId, data);
+            return ((await s.repos.conversations.get(conversationId))?.corrections ?? []).map((c) => c.id);
+          })) ?? [];
+      // 레슨 완료 = 사용자 발화가 1개 이상인 대화의 피드백을 받음 (iter-03 ADR-019)
+      if (history.some((h) => h.speaker === "user")) await autosave("lesson completed", () => s.repos.progress.markCompleted(l.id));
     } catch (e) {
       const known = e instanceof TutorApiError;
       // 서버가 준 retryable 을 그대로 쓴다 (iter-02 §6)
@@ -77,7 +84,6 @@ export function FeedbackScreen({ lessonId }: { lessonId: string }) {
   const next = () => {
     saySeq.current++;
     handle.current?.cancel();
-    if (sayingIdx !== null) setRetry(({ [sayingIdx]: _dropped, ...rest }) => rest);
     setSayingIdx(null);
     setStep("wrapup");
     s.nav.push(routeForStep(lessonId, "wrapup"));
@@ -108,7 +114,7 @@ export function FeedbackScreen({ lessonId }: { lessonId: string }) {
       setSayingIdx(null);
       setRetry(({ [i]: _old, ...rest }) => (r ? { ...rest, [i]: r } : rest));
     };
-    setRetry((r) => ({ ...r, [i]: { phase: "listening" } }));
+    setRetry(({ [i]: _old, ...rest }) => rest);
     handle.current = s.stt.listen(
       {
         onFinal: async (text) => {
@@ -118,7 +124,7 @@ export function FeedbackScreen({ lessonId }: { lessonId: string }) {
           const score = compareSentence(corrected, text, hints.aliases, hints.wildcards).score;
           finish({ phase: "done", score });
           const id = correctionIds.current[i];
-          if (id) await s.repos.conversations.setCorrectionRetryScore(id, score);
+          if (id) await autosave("retry score", () => s.repos.conversations.setCorrectionRetryScore(id, score));
         },
         onError: (code) => {
           if (code === "PERMISSION_DENIED" || code === "NOT_SUPPORTED") setMicIssue(code);
@@ -131,44 +137,30 @@ export function FeedbackScreen({ lessonId }: { lessonId: string }) {
     );
   };
 
-  const criteria = (
-    <View style={{ gap: 6 }}>
-      <H2>{ko.feedback.criteria}</H2>
-      {lesson.scenario.successCriteria.map((sc) => {
-        const c = feedback.criteria.find((x) => x.id === sc.id);
-        return (
-          <View key={sc.id} testID={`fb-crit-${sc.id}`}>
-            <P>{`${c?.met ? "✓ " + ko.feedback.met : "✗ " + ko.feedback.notMet} · ${sc.id} ${sc.descriptionKo}`}</P>
-            {c?.quote ? <P style={{ color: theme.sub }}>“{c.quote}”</P> : null}
-          </View>
-        );
-      })}
-    </View>
-  );
-
   const correctionCard = (i: number) => {
     const c = feedback.corrections[i];
-    const meaning = (c as { meaningKo?: string }).meaningKo;
     const rt = retry[i];
-    return (
-      <View key={i} testID={`fb-corr-${i}`} style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, gap: 4 }}>
-        <P>{`${ko.feedback.original}: “${c.original}”`}</P>
-        <P style={{ fontWeight: "700" }}>{`${ko.feedback.corrected}: ${c.corrected}`}</P>
-        {level !== "BEG" && <P>{`${ko.feedback.natural}: ${c.natural}`}</P>}
-        <KoreanNote testID={`fb-ko-${i}`} textTestID={`fb-explain-${i}`} text={`${ko.feedback.explain}: ${c.explanationKo}`}
-          open={koOpen.has(i)} onOpen={() => setKoOpen(new Set(koOpen).add(i))} />
-        {rt?.phase === "listening" ? (
-          <P>{ko.feedback.sayAgainPrompt}{meaning ? ` — ${meaning}` : ""}</P>
-        ) : (
-          <Button testID={`fb-say-${i}`} label={ko.feedback.sayAgain} disabled={sayingIdx !== null} onPress={() => void sayAgain(i)} />
-        )}
+    const box = (children: React.ReactNode) => (
+      <View key={i} testID={`fb-corr-${i}`} style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, gap: 4 }}>{children}</View>
+    );
+    // 말하는 동안 문장과 설명을 가리고 뜻만 보인다 (iter-03 ADR-018). 설명에도 정답 단어가 들어간다
+    if (sayingIdx === i)
+      return box(
+        <P testID={`fb-recall-${i}`}>
+          {HANGUL_RE.test(c.meaningKo ?? "") ? `${ko.feedback.sayAgainPrompt} — ${c.meaningKo}` : ko.feedback.sayAgainNoMeaning(c.original)}
+        </P>,
+      );
+    return box(
+      <>
+        <CorrectionBody prefix="fb" index={i} correction={c} level={level} open={koOpen.has(i)} onOpen={() => setKoOpen(new Set(koOpen).add(i))} />
+        <Button testID={`fb-say-${i}`} label={ko.feedback.sayAgain} disabled={sayingIdx !== null} onPress={() => void sayAgain(i)} />
         {rt?.phase === "empty" && <P testID={`fb-say-empty-${i}`} style={{ color: theme.retry }}>{ko.feedback.sayAgainEmpty}</P>}
         {rt?.phase === "done" && (
           <P testID={`fb-say-result-${i}`} style={{ color: rt.score >= THRESHOLDS.pass ? theme.pass : theme.retry }}>
             {`${rt.score >= THRESHOLDS.pass ? ko.feedback.success : ko.feedback.tryAgain} · ${ko.shadow.score(rt.score)}`}
           </P>
         )}
-      </View>
+      </>,
     );
   };
 
@@ -176,25 +168,17 @@ export function FeedbackScreen({ lessonId }: { lessonId: string }) {
     <Screen>
       <H1>{ko.feedback.criteria}</H1>
       <Text testID="fb-result" style={{ fontSize: 22, fontWeight: "800", color: RESULT_COLOR[feedback.result] }}>{ko.result[feedback.result]}</Text>
-      {criteria}
+      <H2>{ko.feedback.criteria}</H2>
+      <CriteriaList prefix="fb" criteria={feedback.criteria} lesson={lesson} />
       <H2>{ko.feedback.goodPoint}</H2>
-      {feedback.goodPoint.quote ? <P>“{feedback.goodPoint.quote}”</P> : null}
-      <KoreanNote testID="fb-ko-good" textTestID="fb-good-explain" text={feedback.goodPoint.explanationKo} />
+      <GoodPoint prefix="fb" goodPoint={feedback.goodPoint} />
       <H2>{ko.feedback.corrections}</H2>
       {feedback.corrections.length === 0 ? (
-        <View testID="fb-no-corrections">
-          <P>{ko.feedback.noCorrections}</P>
-          {feedback.noCorrectionAlternative && (
-            <>
-              <P>{`${ko.feedback.alternative}: ${feedback.noCorrectionAlternative.en}`}</P>
-              <KoreanNote testID="fb-ko-alt" textTestID="fb-alt-explain" text={feedback.noCorrectionAlternative.explanationKo} />
-            </>
-          )}
-        </View>
+        <NoCorrections prefix="fb" alternative={feedback.noCorrectionAlternative} />
       ) : layout === "tablet" ? (
         feedback.corrections.map((c, i) => (
           <ListItem key={i} testID={`fb-corr-item-${i}`} selected={i === selected} disabled={sayingIdx !== null} onPress={() => setSelected(i)}>
-            <Text>{`${i + 1}. ${c.original}`}</Text>
+            <Text>{`${i + 1}. ${sayingIdx === i ? ko.feedback.sayingNow : c.original}`}</Text>
           </ListItem>
         ))
       ) : (

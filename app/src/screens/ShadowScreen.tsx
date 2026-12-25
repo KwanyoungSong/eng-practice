@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { ko } from "../i18n/ko";
+import { autosave } from "../services/autosave";
 import { useServices } from "../services/context";
 import { useSettingsStore } from "../state/settingsStore";
 import { useLessonSession } from "../state/lessonSession";
@@ -30,18 +31,30 @@ export function ShadowScreen({ lessonId }: { lessonId: string }) {
   const [secs, setSecs] = useState(0);
   const handle = useRef<ListenHandle | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
-  useEffect(() => () => { handle.current?.cancel(); clearInterval(timer.current); s.tts.stop(); }, [s]);
+  /** 원어민 음성과 내 목소리 재생을 모두 멈춘다 (iter-03 §8.2) */
+  const stopPlayback = () => {
+    s.tts.stop();
+    s.recordings.stop();
+  };
+  useEffect(() => () => { handle.current?.cancel(); clearInterval(timer.current); stopPlayback(); }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!lesson) return <Screen><P>{ko.common.loading}</P></Screen>;
 
   const item = lesson.shadowing[idx];
   const hints = compareHintsFor(lesson, item.en);
-  const speak = (text = item.en) => s.tts.speak(text, { rate: sess.rate, voiceId: settings.ttsVoiceId, onDone: () => {} });
+  const speak = () => {
+    s.recordings.stop();
+    s.tts.speak(item.en, { rate: sess.rate, voiceId: settings.ttsVoiceId, onDone: () => {} });
+  };
+  const playMine = (uri: string) => {
+    s.tts.stop();
+    s.recordings.play(uri);
+  };
   const record = () => {
     if (!mic.micOk) {
       if (mic.issue) mic.setIssue(mic.issue);
       return;
     }
-    s.tts.stop();
+    stopPlayback(); // 마이크가 열려 있는 동안 스피커에서 소리가 나지 않게
     setPhase("recording");
     setSecs(0);
     timer.current = setInterval(() => setSecs((x) => x + 1), 1000);
@@ -58,7 +71,7 @@ export function ShadowScreen({ lessonId }: { lessonId: string }) {
           setResult(r);
           setPhase("result");
           sess.setShadowResult(idx, { score: r.score, verdict: r.verdict, recognized: text });
-          await s.repos.progress.recordShadow(lessonId, idx, r.score, r.verdict);
+          await autosave("shadow attempt", () => s.repos.progress.recordShadow(lessonId, idx, r.score, r.verdict));
         },
         onError: (code) => {
           clearInterval(timer.current);
@@ -72,10 +85,11 @@ export function ShadowScreen({ lessonId }: { lessonId: string }) {
     );
   };
   const stopRec = () => handle.current?.stop();
-  /** 녹음 중 이동: 그때까지의 녹음은 버린다 (결과 표시·저장 없음) */
+  /** 다른 문장·다음 단계로 이동: 녹음 중이면 버리고(결과 표시·저장 없음) 재생도 멈춘다 */
   const discard = () => {
     handle.current?.cancel();
     clearInterval(timer.current);
+    stopPlayback();
   };
   const go = (i: number) => {
     discard();
@@ -101,7 +115,7 @@ export function ShadowScreen({ lessonId }: { lessonId: string }) {
       <P testID="shadow-tip">💡 {item.tipKo}</P>
       <SpeedToggle />
       <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-        <Button kind="secondary" testID="shadow-listen" label={phase === "result" ? ko.shadow.listenAgain : ko.shadow.listen} onPress={() => speak()} />
+        <Button kind="secondary" testID="shadow-listen" label={phase === "result" ? ko.shadow.listenAgain : ko.shadow.listen} disabled={phase === "recording"} onPress={speak} />
         {phase === "recording" ? (
           <Button testID="shadow-stop" label={`${ko.shadow.stop} (${ko.shadow.recording(secs)})`} onPress={stopRec} />
         ) : (
@@ -118,7 +132,7 @@ export function ShadowScreen({ lessonId }: { lessonId: string }) {
           {best !== undefined && <P testID="shadow-best">{ko.shadow.best(best)}</P>}
           <P style={{ color: theme.sub, fontSize: 13 }}>{ko.shadow.note}</P>
           {mic.persist && lastUri ? (
-            <Button kind="secondary" testID="shadow-myvoice" label={ko.shadow.myVoice} onPress={() => s.recordings.play(lastUri)} />
+            <Button kind="secondary" testID="shadow-myvoice" label={ko.shadow.myVoice} onPress={() => playMine(lastUri)} />
           ) : !mic.persist ? (
             <P testID="shadow-myvoice-unsupported" style={{ color: theme.sub }}>{ko.shadow.myVoiceUnsupported}</P>
           ) : null}

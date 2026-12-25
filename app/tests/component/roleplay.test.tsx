@@ -90,6 +90,8 @@ describe("S08 roleplay — TASK-038", () => {
     resetStores();
     const m2 = await setup();
     await begin(m2);
+    m2.api.turn.mockResolvedValueOnce(reply("ok"));
+    await voiceTurn(m2, "hello"); // 발화 0개면 안내가 먼저 나온다 (iter-03 ADR-019)
     await fireEvent.press(screen.getByTestId("rp-end"));
     got = await m2.s.repos.conversations.get(useLessonSession.getState().conversationId!);
     expect(got!.conversation.endReason).toBe("user_end");
@@ -158,6 +160,7 @@ describe("S08 roleplay — TASK-039", () => {
     expect(screen.getByTestId("rp-hint-offline")).toBeTruthy();
     expect(screen.getByText("• There's a problem with my room. — 방에 문제가 있어요.")).toBeTruthy();
     expect(S().hintsUsed).toBe(2);
+    await voiceTurn(m, "hello"); // 발화 0개면 안내가 먼저 나온다 (iter-03 ADR-019)
     await fireEvent.press(screen.getByTestId("rp-end"));
     const got = await m.s.repos.conversations.get(useLessonSession.getState().conversationId!);
     expect(got!.conversation.hintsUsed).toBe(2);
