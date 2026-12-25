@@ -6,7 +6,7 @@
 ## 1. 지금 위치
 - **반복:** iter-05 [4] 개발까지 완료 (TASK 17/18, TASK-102 부분 완료 → ISS-071)
 - **다음 차례:** **tester ([5] 테스트)** → `loop/iter-05/50-test-report.md`
-- **테스트 선행 조건:** 프록시 배포와 iPhone·iPad 앱 재설치. 사람이 2026-12-26에 승인함. 완료 여부는 `loop/STATUS.md` 이력에서 확인한다
+- **테스트 선행 조건:** 완료 (2026-12-26). 프록시 배포, iPhone·iPad 앱 재설치. 두 기기에서 앱이 열리는지는 사람 확인 필요
 - **진행 방식:** 사람이 `/next auto`로 게이트 B까지 자동 진행을 요청함. 단계마다 커밋·push한다
 - **세션이 끊겼으면:** `loop/STATUS.md`의 다음 차례를 확인하고 `/next auto`로 이어 간다
 
@@ -63,10 +63,10 @@ claude
 - Apple 지원 표에서 Xcode 26.6의 배포 대상은 iOS 26.5까지다. 기기는 27.3.1이지만 iPhone 15의 연결과 개발용 디스크 이미지(DDI)는 Xcode 26.6에서 정상으로 확인했다. 앱 설치와 실행도 성공했다. iPad Air 11(M3, iPadOS 27.3.1)도 같다 (2026-12-25).
 - **기기에 다시 설치:** `cd app && npx expo run:ios --device --configuration Release`. 절차는 `app/README.md`. 이번 iPad 설치는 이 명령 대신 `xcodebuild`(자동 서명) + `xcrun devicectl`로 했고 빌드에 약 7분 걸렸다. `run:ios` 명령 자체는 아직 실행해 보지 않았다.
 - **개발자 모드 메뉴가 안 보일 때:** iPad를 Mac에 연결·신뢰한 뒤 설정 앱을 다시 연다. 처음 설치한 앱은 설정 › 일반 › VPN 및 기기 관리에서 신뢰해야 열린다.
-- **설치된 앱:** 2026-12-25 20:55에 iter-04 코드와 `app/.env`(프록시 주소 포함)로 만든 Release 앱. 사람이 역할극 동작을 확인함.
+- **설치된 앱:** 2026-12-26 00:54에 커밋 `cdde593`으로 만든 Release 앱 (iPhone 15, iPad Air 11). 빌드: `xcodebuild -workspace app.xcworkspace -scheme app -configuration Release -destination generic/platform=iOS -allowProvisioningUpdates DEVELOPMENT_TEAM=9426C224PP`, 설치: `xcrun devicectl device install app`
 - **프록시:** Cloudflare Workers에 배포됨. 주소는 `loop/STATUS.md` "환경 준비"에 있다. 배포 명령: `cd proxy && npx wrangler deploy --secrets-file .dev.vars`
 - **프록시 위치:** `proxy/wrangler.toml`의 도쿄 위치 설정을 지우지 않는다. 홍콩에서 실행되면 Gemini 호출이 계속 실패한다 (ISS-057).
-- **모델:** 대화와 피드백 모두 `gemini-flash-lite-latest`. 피드백은 기존 모델이 혼잡해 2026-12-25에 바꿨고, 품질 비교는 아직 하지 않았다 (ISS-066). Gemini가 가끔 503을 돌려준다 (ISS-056).
+- **모델:** 대화 `gemini-3.5-flash-lite`, 피드백 `gemini-flash-lite-latest`(지금은 같은 모델을 가리킴, ISS-071). 분당 요청 한도가 있어 측정할 때 간격을 둔다. 가끔 503·시간 초과가 난다
 - Node v26.15.1 / npm: `~/.local/node`에 설치, `~/.local/bin`에 링크
 - Homebrew로는 CocoaPods를 설치하지 않는다 (CLT가 2021년 버전이고 rust·llvm을 직접 컴파일하려 함). `~/.zshrc`도 root 소유라 수정 불가
 - Gemini CLI는 사용하지 않음 → 프레임워크는 Claude Code 단독
