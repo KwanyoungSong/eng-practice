@@ -4,6 +4,7 @@ import { AppState, Text, View } from "react-native";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { ServicesProvider, AppServices } from "../services/context";
+import { createNav } from "../services/nav";
 import { createServices } from "../services/createServices";
 import { useSettingsStore } from "../state/settingsStore";
 import { useLessonSession } from "../state/lessonSession";
@@ -13,7 +14,7 @@ import { ko } from "../i18n/ko";
 export default function RootLayout() {
   const router = useRouter();
   const segments = useSegments();
-  const nav = useMemo(() => ({ push: (p: string) => router.push(p as never), replace: (p: string) => router.replace(p as never), back: () => router.back() }), [router]);
+  const nav = useMemo(() => createNav(router), [router]);
   const [services, setServices] = useState<AppServices | null>(null);
   const [failed, setFailed] = useState(false);
   const settings = useSettingsStore((x) => x.settings);
@@ -53,8 +54,16 @@ export default function RootLayout() {
     <ServicesProvider value={services}>
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerBackTitle: ko.common.back }}>
-        <Stack.Screen name="index" options={{ title: "영어회화 튜터" }} />
-        <Stack.Screen name="onboarding" options={{ title: ko.onboarding.title, headerBackVisible: false }} />
+        <Stack.Screen name="index" options={{ title: ko.titles.home, headerBackVisible: false, gestureEnabled: false }} />
+        <Stack.Screen name="onboarding" options={{ title: ko.titles.onboarding, headerBackVisible: false }} />
+        <Stack.Screen name="diagnosis" options={{ title: ko.titles.diagnosis }} />
+        <Stack.Screen name="level" options={{ title: ko.titles.level }} />
+        <Stack.Screen name="review/index" options={{ title: ko.titles.review }} />
+        <Stack.Screen name="review/cards" options={{ title: ko.titles.reviewCards }} />
+        <Stack.Screen name="progress/index" options={{ title: ko.titles.progress }} />
+        <Stack.Screen name="progress/conversation/[cid]" options={{ title: ko.titles.conversation }} />
+        <Stack.Screen name="settings" options={{ title: ko.titles.settings }} />
+        <Stack.Screen name="lesson/[id]" options={{ headerShown: false }} />
       </Stack>
     </ServicesProvider>
   );

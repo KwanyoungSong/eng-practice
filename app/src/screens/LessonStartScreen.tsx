@@ -10,7 +10,7 @@ import { routeForStep } from "../lib/lessonFlow";
 import { Button, H1, H2, P, Screen, theme, TwoPane, useLayout } from "../components/ui";
 import { useLoad } from "../components/useLoad";
 
-export function LessonStartScreen({ lessonId }: { lessonId: string }) {
+export function LessonStartScreen({ lessonId, focusKey = 0 }: { lessonId: string; focusKey?: number }) {
   const s = useServices();
   const layout = useLayout();
   const settings = useSettingsStore((x) => x.settings);
@@ -19,7 +19,7 @@ export function LessonStartScreen({ lessonId }: { lessonId: string }) {
   const { data } = useLoad(async () => {
     const [lesson, due] = await Promise.all([s.content.getLesson(lessonId), s.repos.reviews.due(s.today())]);
     return { lesson, plan: planRoutine(s.routine, settings.level ?? lesson.level, due.length, lesson.routineOverride) };
-  }, [s, lessonId, settings.level]);
+  }, [s, lessonId, settings.level, focusKey]);
   if (!data) return <Screen><P>{ko.common.loading}</P></Screen>;
   const { lesson, plan } = data;
 

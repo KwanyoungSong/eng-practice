@@ -1,24 +1,22 @@
-// S08 AI 역할극 — TASK-038 턴 루프 / TASK-039 텍스트·고치기·자막·힌트·태블릿 / TASK-040 오류 처리
-// (REQ-008, 009, 010, 011, 018, 019, NFR-03, NFR-08)
+// S08 AI 역할극 — 레이아웃과 표시 (턴 루프는 components/useRoleplayLoop)
+// 폰: 목표 / 자막(자동 스크롤) / 컨트롤 3단 고정. 태블릿: 왼쪽 자막, 오른쪽 목표·배너·힌트 + 하단 컨트롤 (iter-02 §4.1)
+// (REQ-008, 009, 010, 011, 018, 019, NFR-02, NFR-03, NFR-08)
 import React, { useEffect, useRef, useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { ScrollView, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { ko } from "../i18n/ko";
 import { useServices } from "../services/context";
 import { useSettingsStore } from "../state/settingsStore";
-import { useLessonSession } from "../state/lessonSession";
 import { Line, useConversationSession } from "../state/conversationSession";
-import type { EndReason, InputMode } from "../data/repos/conversation";
-import { TutorApiError } from "../services/tutorApi";
-import { routeForStep } from "../lib/lessonFlow";
 import { turnLatency } from "../lib/latency";
 import { basicTokens } from "../lib/compare/normalize";
 import type { Lesson } from "../content/schema";
-import { Button, H2, P, Screen, theme, TwoPane, useLayout } from "../components/ui";
-import { MicPermissionModal, MicIssue, checkMic } from "../components/MicPermissionModal";
+import { Button, H2, KeyboardSafe, P, Screen, theme, TwoPane, useLayout } from "../components/ui";
+import { MicPermissionModal } from "../components/MicPermissionModal";
 import { useLesson } from "../components/useLesson";
+import { ROLEPLAY_TIMING, useRoleplayLoop } from "../components/useRoleplayLoop";
 
-/** NFR-03: 3초 넘으면 "생각 중" (테스트에서 값을 줄일 수 있게 객체로 둔다) */
-export const ROLEPLAY_TIMING = { thinkingMs: 3000 };
+export { ROLEPLAY_TIMING };
 
 /** 힌트 오프라인 대체: 아직 사용자가 쓰지 않은 목표 표현 2개 (REQ-011, 019) */
 export function unusedTargets(lesson: Lesson, lines: Line[]): { en: string; ko?: string }[] {
@@ -29,156 +27,47 @@ export function unusedTargets(lesson: Lesson, lines: Line[]): { en: string; ko?:
 export function RoleplayScreen({ lessonId }: { lessonId: string }) {
   const s = useServices();
   const layout = useLayout();
+  const { height } = useWindowDimensions();
   const lesson = useLesson(lessonId);
   const settings = useSettingsStore((x) => x.settings);
   const level = settings.level ?? lesson?.level ?? "INT";
   const conv = useConversationSession();
-  const setConversation = useLessonSession((x) => x.setConversation);
-  const setStep = useLessonSession((x) => x.setStep);
-  const conversationId = useLessonSession((x) => x.conversationId);
+  const loop = useRoleplayLoop(lesson, level);
+  const { online, thinking, emptyMsg, sayThis, editing } = loop;
 
-  const [online, setOnline] = useState(true);
-  const [micIssue, setMicIssue] = useState<MicIssue | null>(null);
   const [inputMode, setInputMode] = useState<"voice" | "text">(settings.inputMode);
   const [aiSubs, setAiSubs] = useState(settings.subtitlesDefault);
   const [revealed, setRevealed] = useState<Set<number>>(new Set());
-  const [recognized, setRecognized] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [thinking, setThinking] = useState(false);
-  const [emptyMsg, setEmptyMsg] = useState(false);
-  const [sayThis, setSayThis] = useState<string | null>(null);
   const [hints, setHints] = useState<{ list: { en: string; ko?: string }[]; offline: boolean } | null>(null);
   const [goalOpen, setGoalOpen] = useState(true);
-  const cid = useRef<string | null>(null);
-  const thinkTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const listenHandle = useRef<{ stop(): void } | null>(null);
 
+  // 새 발화를 보내면 힌트를 지우고, 폰에서는 첫 발화 때 목표를 접는다 (다시 펼 수 있음)
+  const { turns } = conv;
   useEffect(() => {
-    conv.reset();
-    let alive = true;
-    s.isOnline().then((o) => alive && setOnline(o));
-    return () => {
-      alive = false;
-      clearTimeout(thinkTimer.current);
-      listenHandle.current?.stop();
-      s.tts.stop();
-    };
+    setHints(null);
+    if (turns === 1 && layout === "phone") setGoalOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [turns]);
+
+  // 자동 스크롤: 자막 줄 수·배너·힌트가 바뀔 때만 ("자막 보기"는 스크롤하지 않음)
+  const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const followEnd = useRef(false);
+  const showTextSuggest = conv.clarificationStreak >= 2;
+  useEffect(() => {
+    followEnd.current = true; // 새 줄의 높이는 다음 레이아웃에서 정해진다 → onContentSizeChange 에서 한 번 더
+    scroller.current?.scrollToEnd({ animated: true });
+  }, [conv.lines.length, thinking, emptyMsg, showTextSuggest, sayThis, conv.error, hints]);
+  const onContentSizeChange = () => {
+    if (!followEnd.current) return;
+    followEnd.current = false;
+    scroller.current?.scrollToEnd({ animated: true });
+  };
 
   if (!lesson) return <Screen><P>{ko.common.loading}</P></Screen>;
   const sc = lesson.scenario;
-  const st = useConversationSession.getState;
-
-  const save = (l: Line) => cid.current && s.repos.conversations.addUtterance(cid.current, { speaker: l.speaker, text: l.text, inputMode: l.inputMode, sttRaw: l.sttRaw });
-
-  const speakAi = (text: string, after: () => void) => {
-    st().transition("speaking");
-    turnLatency.ttsStart();
-    s.tts.speak(text, { rate: 1.0, voiceId: settings.ttsVoiceId, onDone: after });
-  };
-
-  const end = async (reason: EndReason) => {
-    listenHandle.current?.stop();
-    s.tts.stop();
-    st().transition("ended");
-    if (cid.current) await s.repos.conversations.end(cid.current, reason, st().turns, st().hintsUsed);
-    setStep("feedback");
-    s.nav.push(routeForStep(lessonId, "feedback"));
-  };
-
-  const start = async () => {
-    if (!online) return;
-    if (settings.inputMode === "voice") {
-      const issue = await checkMic(s.stt, s.isOnline);
-      if (issue) setMicIssue(issue);
-    }
-    cid.current = await s.repos.conversations.start(lessonId, level);
-    setConversation(cid.current);
-    const opening: Line = { speaker: "ai", text: sc.openingLine };
-    st().addLine(opening);
-    await save(opening);
-    speakAi(sc.openingLine, () => st().transition("idle"));
-  };
-
-  const requestTurn = async (userText: string) => {
-    const history = st().lines.slice(0, -1).map((l) => ({ speaker: l.speaker, text: l.text }));
-    const turnIndex = st().turns;
-    clearTimeout(thinkTimer.current);
-    setThinking(false);
-    thinkTimer.current = setTimeout(() => setThinking(true), ROLEPLAY_TIMING.thinkingMs);
-    try {
-      const r = await s.api.turn({ lesson, level, history, userText, turnIndex });
-      clearTimeout(thinkTimer.current);
-      setThinking(false);
-      st().setPending(null);
-      st().noteClarification(r.clarification);
-      setSayThis(r.sayThis);
-      const ai: Line = { speaker: "ai", text: r.reply };
-      st().addLine(ai);
-      await save(ai);
-      const last = r.shouldEnd || turnIndex >= sc.maxTurns;
-      speakAi(r.reply, () => {
-        if (last) void end(turnIndex >= sc.maxTurns ? "max_turns" : "ai_end");
-        else st().transition("idle");
-      });
-    } catch (e) {
-      clearTimeout(thinkTimer.current);
-      setThinking(false);
-      const code = e instanceof TutorApiError ? e.code : "INTERNAL";
-      if (code === "PAYLOAD_TOO_LARGE") return void end("error");
-      st().fail({ code, message: ko.errors[code] ?? ko.errors.INTERNAL, retryable: e instanceof TutorApiError ? e.retryable : true });
-    }
-  };
-
-  const send = async (text: string, mode: InputMode, sttRaw: string | null = null) => {
-    const t = text.trim();
-    if (!t || !st().transition("sending")) return;
-    turnLatency.speechEnd();
-    setRecognized(null);
-    setEditing(false);
-    setDraft("");
-    setEmptyMsg(false);
-    setHints(null);
-    const u: Line = { speaker: "user", text: t, inputMode: mode, sttRaw };
-    st().addLine(u);
-    st().setPending(u);
-    await save(u);
-    await requestTurn(t);
-  };
-
-  const retry = async () => {
-    const p = st().pending;
-    if (!p || !st().transition("sending")) return;
-    await requestTurn(p.text);
-  };
-
-  const listen = () => {
-    if (micIssue) return setMicIssue(micIssue);
-    if (!st().transition("listening")) return;
-    setEmptyMsg(false);
-    setRecognized(null);
-    listenHandle.current = s.stt.listen({
-      onFinal: (text) => {
-        st().transition("idle");
-        if (!text) {
-          setEmptyMsg(true); // 빈 인식은 전송하지 않음
-          st().noteClarification(true);
-          return;
-        }
-        setRecognized(text);
-      },
-      onError: (code) => {
-        st().transition("idle");
-        if (code === "PERMISSION_DENIED" || code === "NOT_SUPPORTED") setMicIssue(code);
-        else if (code === "NETWORK") setMicIssue("OFFLINE_REMOTE");
-        else setEmptyMsg(true);
-      },
-    });
-  };
 
   const hint = async () => {
+    const st = useConversationSession.getState;
     st().useHint();
     try {
       const r = await s.api.hint({ lesson, level, koreanHelp: settings.koreanHelp, history: st().lines.map((l) => ({ speaker: l.speaker, text: l.text })) });
@@ -189,35 +78,23 @@ export function RoleplayScreen({ lessonId }: { lessonId: string }) {
   };
 
   const started = conv.lines.length > 0;
-  const busy = conv.status === "sending" || conv.status === "speaking" || conv.status === "listening";
-  const showTextSuggest = conv.clarificationStreak >= 2;
+  const listening = conv.status === "listening";
+  const busy = conv.status === "sending" || conv.status === "speaking" || listening;
   const dev = __DEV__ ? turnLatency.stats() : null;
 
-  const goal = (
-    <View style={{ gap: 4 }}>
-      <Button kind="secondary" label={`${ko.roleplay.goal} ${goalOpen ? "▲" : "▼"}`} onPress={() => setGoalOpen(!goalOpen)} />
-      {goalOpen && <P testID="rp-goal">{sc.userGoalKo}</P>}
-      <P testID="rp-turn">{ko.roleplay.turn(conv.turns, sc.maxTurns)}</P>
-    </View>
-  );
-
-  const transcript = (
-    <View style={{ gap: 8 }}>
-      {conv.lines.map((l, i) => {
-        const hidden = l.speaker === "ai" && !aiSubs && !revealed.has(i);
-        return (
-          <View key={i} testID={`rp-line-${i}`} style={{ alignSelf: l.speaker === "ai" ? "flex-start" : "flex-end", maxWidth: "90%", backgroundColor: l.speaker === "ai" ? "#F1F3F8" : "#EAF0FF", borderRadius: 12, padding: 10 }}>
-            <Text style={{ color: theme.sub, fontSize: 13 }}>{l.speaker === "ai" ? sc.aiRole.name : ko.roleplay.you}</Text>
-            {hidden ? (
-              <Button kind="secondary" testID={`rp-reveal-${i}`} label={ko.roleplay.subtitlesShow} onPress={() => setRevealed(new Set(revealed).add(i))} />
-            ) : (
-              <Text testID={`rp-text-${i}`} style={{ fontSize: 17 }}>{l.text}</Text>
-            )}
-          </View>
-        );
-      })}
-    </View>
-  );
+  const lines = conv.lines.map((l, i) => {
+    const hidden = l.speaker === "ai" && !aiSubs && !revealed.has(i);
+    return (
+      <View key={i} testID={`rp-line-${i}`} style={{ alignSelf: l.speaker === "ai" ? "flex-start" : "flex-end", maxWidth: "90%", backgroundColor: l.speaker === "ai" ? "#F1F3F8" : "#EAF0FF", borderRadius: 12, padding: 10 }}>
+        <Text style={{ color: theme.sub, fontSize: 13 }}>{l.speaker === "ai" ? sc.aiRole.name : ko.roleplay.you}</Text>
+        {hidden ? (
+          <Button kind="secondary" testID={`rp-reveal-${i}`} label={ko.roleplay.subtitlesShow} onPress={() => { followEnd.current = false; setRevealed(new Set(revealed).add(i)); }} />
+        ) : (
+          <Text testID={`rp-text-${i}`} style={{ fontSize: 17 }}>{l.text}</Text>
+        )}
+      </View>
+    );
+  });
 
   const banners = (
     <View style={{ gap: 6 }}>
@@ -228,7 +105,7 @@ export function RoleplayScreen({ lessonId }: { lessonId: string }) {
       {conv.status === "error" && conv.error && (
         <View testID={`rp-error-${conv.error.code}`} style={{ gap: 6, borderWidth: 1, borderColor: theme.retry, borderRadius: 10, padding: 10 }}>
           <P style={{ color: theme.retry }}>{conv.error.message}</P>
-          {conv.error.retryable && <Button testID="rp-retry" label={ko.common.retry} onPress={retry} />}
+          {conv.error.retryable && <Button testID="rp-retry" label={ko.common.retry} onPress={loop.retry} />}
         </View>
       )}
     </View>
@@ -245,73 +122,94 @@ export function RoleplayScreen({ lessonId }: { lessonId: string }) {
 
   const controls = !started ? (
     <View style={{ gap: 6 }}>
-      <Button testID="rp-start" label={online ? ko.common.start : ko.roleplay.startNeedsNet} disabled={!online} onPress={start} />
+      <Button testID="rp-start" label={online ? ko.common.start : ko.roleplay.startNeedsNet} disabled={!online} onPress={loop.start} />
       {!online && <P testID="rp-offline">{ko.roleplay.startNeedsNet}</P>}
     </View>
   ) : conv.status === "ended" ? null : (
     <View style={{ gap: 8 }}>
-      {recognized !== null && !editing && (
-        <View style={{ gap: 6 }}>
-          <P testID="rp-recognized">{recognized}</P>
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <Button testID="rp-send-recognized" label={ko.roleplay.send} onPress={() => send(recognized, "voice", recognized)} />
-            <Button kind="secondary" testID="rp-edit" label={ko.roleplay.edit} onPress={() => { setDraft(recognized); setEditing(true); }} />
-          </View>
-        </View>
-      )}
+      {loop.canEdit && <Button kind="secondary" testID="rp-edit" label={ko.roleplay.edit} onPress={loop.edit} />}
       {(inputMode === "text" || editing) && (
         <View style={{ gap: 6 }}>
-          <TextInput testID="rp-input" value={draft} onChangeText={setDraft} placeholder={ko.roleplay.placeholder} autoCapitalize="sentences" maxLength={500}
+          <TextInput testID="rp-input" value={loop.draft} onChangeText={loop.setDraft} placeholder={ko.roleplay.placeholder} autoCapitalize="sentences" maxLength={500}
+            onFocus={() => layout === "phone" && setGoalOpen(false)}
             style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, minHeight: 48, fontSize: 16 }} />
-          <Button testID="rp-send" label={ko.roleplay.send} disabled={busy || conv.status === "error"}
-            onPress={() => (editing ? send(draft, "edited", recognized) : send(draft, "text"))} />
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <Button testID="rp-send" label={ko.roleplay.send} disabled={busy || conv.status === "error"} onPress={loop.sendText} />
+            {editing && <Button kind="secondary" testID="rp-edit-cancel" label={ko.common.cancel} onPress={loop.cancelEdit} />}
+          </View>
         </View>
       )}
       <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
         {inputMode === "voice" && !editing && (
-          <Button testID="rp-mic" label={conv.status === "listening" ? ko.roleplay.listening : ko.roleplay.speak} disabled={busy || conv.status === "error"} onPress={listen} />
+          <Button testID="rp-mic" label={listening ? ko.roleplay.speakDone : ko.roleplay.speak} disabled={!listening && (busy || conv.status === "error")}
+            onPress={listening ? loop.stopListening : loop.listen} />
         )}
-        <Button kind="secondary" testID="rp-toggle-input" label={inputMode === "voice" ? ko.roleplay.keyboard : ko.roleplay.voice} onPress={() => setInputMode(inputMode === "voice" ? "text" : "voice")} />
+        <Button kind="secondary" testID="rp-toggle-input" label={inputMode === "voice" ? ko.roleplay.keyboard : ko.roleplay.voice} disabled={listening}
+          onPress={() => setInputMode(inputMode === "voice" ? "text" : "voice")} />
         <Button kind="secondary" testID="rp-hint" label={ko.roleplay.hint} onPress={hint} disabled={conv.status === "sending"} />
         <Button kind="secondary" testID="rp-subs" label={aiSubs ? ko.roleplay.subtitlesHide : ko.roleplay.subtitlesShow} onPress={() => setAiSubs(!aiSubs)} />
-        <Button kind="secondary" testID="rp-end" label={ko.roleplay.end} onPress={() => end("user_end")} />
+        <Button kind="secondary" testID="rp-end" label={ko.roleplay.end} onPress={() => loop.end("user_end")} />
       </View>
     </View>
   );
 
+  const turn = <P testID="rp-turn">{ko.roleplay.turn(turns, sc.maxTurns)}</P>;
   const devLine = dev && dev.n > 0 ? <P testID="rp-dev-latency" style={{ color: theme.sub, fontSize: 12 }}>{`[dev] n=${dev.n} median=${dev.median}ms p90=${dev.p90}ms`}</P> : null;
   const modal = (
-    <MicPermissionModal issue={micIssue && conv.status !== "listening" ? micIssue : null} onClose={() => setMicIssue(null)} onOpenSettings={s.openSettings}
-      onTextFallback={() => { setInputMode("text"); setMicIssue(null); }} />
+    <MicPermissionModal issue={!listening ? loop.micIssue : null} onClose={() => loop.setMicIssue(null)} onOpenSettings={s.openSettings}
+      onTextFallback={() => { setInputMode("text"); loop.setMicIssue(null); }} />
+  );
+
+  const transcript = (extra: React.ReactNode) => (
+    <ScrollView ref={scroller} testID="rp-transcript" style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 8 }} keyboardShouldPersistTaps="handled" onContentSizeChange={onContentSizeChange}>
+      {lines}
+      {extra}
+    </ScrollView>
+  );
+  const bottom = (
+    <SafeAreaView testID="rp-controls" edges={["bottom"]} style={{ maxHeight: "50%", borderTopWidth: 1, borderColor: theme.border }}>
+      <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 12, gap: 8 }} keyboardShouldPersistTaps="handled">
+        {controls}
+        {devLine}
+      </ScrollView>
+    </SafeAreaView>
   );
 
   if (layout === "phone")
     return (
-      <Screen>
-        {goal}
-        {transcript}
-        {banners}
-        {hintPanel}
-        {controls}
-        {devLine}
+      <KeyboardSafe>
+        <View style={{ paddingHorizontal: 16, paddingVertical: 8, gap: 4 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <Button kind="secondary" testID="rp-goal-toggle" label={`${ko.roleplay.goal} ${goalOpen ? "▲" : "▼"}`} onPress={() => setGoalOpen(!goalOpen)} />
+            {turn}
+          </View>
+          {goalOpen && (
+            <ScrollView style={{ flexGrow: 0, maxHeight: height * 0.3 }} keyboardShouldPersistTaps="handled">
+              <P testID="rp-goal">{sc.userGoalKo}</P>
+            </ScrollView>
+          )}
+        </View>
+        {transcript(<>{banners}{hintPanel}</>)}
+        {bottom}
         {modal}
-      </Screen>
+      </KeyboardSafe>
     );
   const right = (
-    <Screen>
-      <H2>{ko.roleplay.goal}</H2>
-      {sc.goalStepsKo.map((g, i) => <P key={i}>{`${i + 1}. ${g}`}</P>)}
-      <P testID="rp-turn">{ko.roleplay.turn(conv.turns, sc.maxTurns)}</P>
-      {banners}
-      {hintPanel}
-      {controls}
-      {devLine}
-    </Screen>
+    <View style={{ flex: 1 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
+        <H2>{ko.roleplay.goal}</H2>
+        {sc.goalStepsKo.map((g, i) => <P key={i}>{`${i + 1}. ${g}`}</P>)}
+        {turn}
+        {banners}
+        {hintPanel}
+      </ScrollView>
+      {bottom}
+    </View>
   );
   return (
-    <>
-      <TwoPane layout={layout} left={<Screen>{transcript}</Screen>} right={right} />
+    <KeyboardSafe>
+      <TwoPane layout={layout} left={transcript(null)} right={right} />
       {modal}
-    </>
+    </KeyboardSafe>
   );
 }

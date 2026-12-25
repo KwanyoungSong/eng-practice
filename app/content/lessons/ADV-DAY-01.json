@@ -10,19 +10,24 @@
   "sceneKo": "친구가 극찬한 영화를 봤지만 기대에 못 미쳤다. 좋았던 점과 아쉬운 점을 들어 의견을 나누고 정중히 반대한다",
   "targetExpressions": [
     {
-      "en": "It wasn't really my cup of tea."
+      "en": "It wasn't really my cup of tea.",
+      "ko": "내 취향은 아니었어."
     },
     {
-      "en": "I get why people love it, but…"
+      "en": "I get why people love it, but…",
+      "ko": "사람들이 왜 좋아하는지는 알겠는데…"
     },
     {
-      "en": "What really stood out to me was…"
+      "en": "What really stood out to me was…",
+      "ko": "나한테 제일 인상적이었던 건…"
     },
     {
-      "en": "It's worth watching just for the ending."
+      "en": "It's worth watching just for the ending.",
+      "ko": "결말 하나만으로도 볼 가치는 있어."
     },
     {
-      "en": "I'd have to disagree with you there."
+      "en": "I'd have to disagree with you there.",
+      "ko": "그건 동의 못 하겠어."
     }
   ],
   "modelDialogue": [
@@ -33,7 +38,7 @@
       "ko": "그래서? 드디어 〈사일런트 하버〉 봤구나! 대단하지 않았어?"
     },
     {
-      "speaker": "User",
+      "speaker": "You",
       "role": "user",
       "en": "Honestly, it wasn't really my cup of tea. I get why people love it, but the middle really dragged for me.",
       "ko": "솔직히 내 취향은 아니었어. 사람들이 왜 좋아하는지는 알겠는데, 중간이 너무 늘어지더라."
@@ -45,7 +50,7 @@
       "ko": "정말? 난 느린 전개가 핵심이라고 생각했는데. 긴장감이 엄청 쌓이잖아."
     },
     {
-      "speaker": "User",
+      "speaker": "You",
       "role": "user",
       "en": "I can see that. What really stood out to me was the cinematography — some of those shots were stunning. But I saw the twist coming a mile away.",
       "ko": "그건 인정. 나한테 제일 인상적이었던 건 촬영이야 — 몇몇 장면은 정말 멋있었어. 근데 반전은 훨씬 전부터 보이더라."
@@ -57,7 +62,7 @@
       "ko": "에이, 그 반전은 아무도 예상 못 해!"
     },
     {
-      "speaker": "User",
+      "speaker": "You",
       "role": "user",
       "en": "I'd have to disagree with you there. They pretty much gave it away in the opening scene. That said, it's worth watching just for the ending.",
       "ko": "그건 동의 못 하겠어. 첫 장면에서 거의 다 알려 줬잖아. 그래도 결말 하나만으로도 볼 가치는 있어."
@@ -172,8 +177,7 @@
       "사용자가 \"It was good\"처럼 모호하게 말하면 \"You don't sound that convinced. What did you actually think?\".",
       "비판만 계속하면 \"Was there anything you actually liked about it?\".",
       "각 비판에는 한 번만 반박하고, 사용자가 이유를 들어 다시 반대하면 \"Okay, that's fair.\"로 일부 인정한다.",
-      "영화의 사실(길이·반전 위치)은 위 설정을 벗어나 지어내지 않는다",
-      "10턴이 되도록 C4가 없으면 AI가 \"Okay, I still think it's a masterpiece, but I'll let you have this one.\"으로 마무리를 유도"
+      "영화의 사실(길이·반전 위치)은 위 설정을 벗어나 지어내지 않는다"
     ]
   }
 }

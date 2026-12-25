@@ -3,7 +3,12 @@ import { z } from "zod";
 
 export const MAX_BODY_BYTES = 32 * 1024;
 export const MAX_USER_TEXT = 500;
-export const MAX_HISTORY = 24;
+/** 대화 최대 턴 (scenario.maxTurns·turnIndex 상한) */
+export const MAX_TURNS = 12;
+/** 시작 대사 1 + 턴마다 사용자·AI 2줄 (iter-02 ADR-010) */
+export const MAX_HISTORY = 1 + MAX_TURNS * 2;
+/** AI 응답 상한 — 넘으면 502. 다음 요청 이력(MAX_LINE)에서 400이 나는 것을 막는다 */
+export const MAX_REPLY = 1000;
 const MAX_LINE = 2000; // [가정] AI 발화 포함 이력 한 줄 상한
 
 export const LevelSchema = z.enum(["BEG", "INT", "ADV"]);
@@ -17,11 +22,12 @@ export const ScenarioSchema = z.strictObject({
     .min(2)
     .max(6),
   judgement: z.strictObject({ successMin: z.number().int().min(1), almostMin: z.number().int().min(0) }),
-  maxTurns: z.number().int().min(1).max(12),
+  maxTurns: z.number().int().min(1).max(MAX_TURNS),
   closingPrompt: z.string().min(1).max(500),
   aiRules: z.array(z.string().max(1000)).max(20),
 });
 export const HistorySchema = z.array(z.strictObject({ speaker: z.enum(["ai", "user"]), text: z.string().min(1).max(MAX_LINE) })).max(MAX_HISTORY);
+const TargetExpressionsSchema = z.array(z.strictObject({ en: z.string().min(1).max(300), ko: z.string().max(300).optional() })).max(10);
 const LessonId = z.string().regex(/^(BEG|INT|ADV)-(BIZ|DAY|TRV)-\d{2}$/);
 
 export const TurnRequestSchema = z.strictObject({
@@ -30,20 +36,22 @@ export const TurnRequestSchema = z.strictObject({
   scenario: ScenarioSchema,
   history: HistorySchema.min(1),
   userText: z.string().trim().min(1).max(MAX_USER_TEXT),
-  turnIndex: z.number().int().min(1).max(12),
+  turnIndex: z.number().int().min(1).max(MAX_TURNS),
 });
 export const HintRequestSchema = z.strictObject({
   lessonId: LessonId,
   level: LevelSchema,
   koreanHelp: z.boolean(),
   scenario: ScenarioSchema,
-  targetExpressions: z.array(z.strictObject({ en: z.string().min(1).max(300), ko: z.string().max(300).optional() })).max(10),
+  targetExpressions: TargetExpressionsSchema,
   history: HistorySchema,
 });
 export const FeedbackRequestSchema = z.strictObject({
   lessonId: LessonId,
   level: LevelSchema,
   scenario: ScenarioSchema,
+  /** 앱은 항상 보낸다. 배포 시점이 다른 옛 앱을 위해 선택 필드 */
+  targetExpressions: TargetExpressionsSchema.optional(),
   history: HistorySchema.min(1),
   hintsUsed: z.number().int().min(0).max(100),
 });

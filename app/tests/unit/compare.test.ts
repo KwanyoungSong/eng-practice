@@ -1,6 +1,8 @@
 // TASK-011 normalize (≥15) / TASK-012 align (≥12)
 import { applyAliases, basicTokens, normalizeTokens, targetTokens } from "../../src/lib/compare/normalize";
 import { alignTokens, compareSentence, splitSentence, THRESHOLDS, verdictOf } from "../../src/lib/compare/align";
+import { compareHintsFor } from "../../src/lib/compare/hints";
+import { BundledContentSource } from "../../src/content/source";
 
 const A512 = { "512": ["five twelve", "five one two", "five hundred twelve", "five hundred and twelve"] };
 
@@ -103,5 +105,47 @@ describe("align / compare", () => {
     const t0 = performance.now();
     compareSentence(t, r);
     expect(performance.now() - t0).toBeLessThan(50);
+  });
+});
+
+// TASK-059 와일드카드 (iter-02 30-design §5.4)
+describe("wildcards", () => {
+  const T = "I'm Jihoon from the marketing team.";
+  const F = "I'm flying to Los Angeles.";
+  const st = (r: ReturnType<typeof compareSentence>) => Object.fromEntries(r.words.map((w) => [w.text, w.status]));
+  it("이름·도시 자리는 1~3단어면 무엇이든 100", () => {
+    expect(compareSentence(T, "i'm minsu from the marketing team", undefined, ["Jihoon"]).score).toBe(100);
+    expect(compareSentence(T, "i'm min su kim from the marketing team", undefined, ["Jihoon"]).score).toBe(100);
+    expect(compareSentence(F, "i'm flying to seoul", undefined, ["Los Angeles"]).score).toBe(100);
+    expect(compareSentence(F, "i'm flying to los angeles", undefined, ["Los Angeles"]).score).toBe(100);
+  });
+  it("짝이 없으면 구간 전체 missing, 옆 단어는 match", () => {
+    const r = compareSentence(T, "i'm from the marketing team", undefined, ["Jihoon"]);
+    expect(r.score).toBeLessThan(100);
+    expect(st(r)).toMatchObject({ Jihoon: "missing", from: "match" });
+    const c = compareSentence(F, "i'm flying to", undefined, ["Los Angeles"]);
+    expect(st(c)).toMatchObject({ to: "match", Los: "missing", "Angeles.": "missing" });
+  });
+  it("4단어는 초과분이 extra, wildcards 없으면 100 미만", () => {
+    expect(compareSentence(T, "i'm a b c d from the marketing team", undefined, ["Jihoon"]).extra).toHaveLength(1);
+    expect(compareSentence(F, "i'm flying to seoul").score).toBeLessThan(100);
+  });
+  it("50단어 문장 50ms 미만", () => {
+    const long = Array.from({ length: 50 }, (_, i) => `w${i}`).join(" ");
+    const t0 = performance.now();
+    expect(compareSentence(long, long.replace("w10 ", "x y "), undefined, ["w10", "w30"]).score).toBe(100);
+    expect(performance.now() - t0).toBeLessThan(50);
+  });
+  it("compareHintsFor: 따라 하기 문장이면 그 문장 힌트, 아니면 aliases 합집합", async () => {
+    const src = new BundledContentSource();
+    const beg = await src.getLesson("BEG-BIZ-01");
+    expect(compareHintsFor(beg, "i'm jihoon from the marketing team")).toMatchObject({ wildcards: ["Jihoon"] });
+    const adv = compareHintsFor(await src.getLesson("ADV-BIZ-01"), "Another sentence.");
+    expect(Object.keys(adv.aliases!)).toEqual(expect.arrayContaining(["we'd", "upfront"]));
+    expect(adv.wildcards).toBeUndefined();
+  });
+  it("문장에 없는 별칭 키는 인식 문장을 바꾸지 않음", async () => {
+    const adv = compareHintsFor(await new BundledContentSource().getLesson("ADV-BIZ-01"), "I wish we had more time.");
+    expect(compareSentence("I wish we had more time.", "i wish we had more time", adv.aliases).score).toBe(100);
   });
 });

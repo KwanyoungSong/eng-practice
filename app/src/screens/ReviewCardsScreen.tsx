@@ -1,15 +1,15 @@
 // S11 복습 카드 목록·삭제 (REQ-013)
 import React, { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { ko } from "../i18n/ko";
 import { useServices } from "../services/context";
 import { useLoad } from "../components/useLoad";
-import { Button, H1, P, Screen, theme, TwoPane, useLayout } from "../components/ui";
+import { Button, H1, ListItem, P, Screen, theme, TwoPane, useLayout } from "../components/ui";
 
-export function ReviewCardsScreen() {
+export function ReviewCardsScreen({ focusKey = 0 }: { focusKey?: number }) {
   const s = useServices();
   const layout = useLayout();
-  const { data: cards, reload } = useLoad(() => s.repos.reviews.all(), [s]);
+  const { data: cards, reload } = useLoad(() => s.repos.reviews.all(), [s, focusKey]);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   if (!cards) return <Screen><P>{ko.common.loading}</P></Screen>;
@@ -20,10 +20,10 @@ export function ReviewCardsScreen() {
   };
   const row = (c: (typeof cards)[number]) => (
     <View key={c.id} testID={`card-${c.id}`} style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, padding: 12, gap: 4 }}>
-      <Pressable onPress={() => setSelected(c.id)}>
+      <ListItem testID={`card-open-${c.id}`} selected={selected === c.id} onPress={() => setSelected(c.id)}>
         <Text style={{ fontSize: 17, fontWeight: "600" }}>{c.backEn}</Text>
         <Text style={{ color: theme.sub }}>{`${ko.review.source(c.sourceLessonId)} · ${ko.review.created(c.createdAt)} · ${ko.review.nextDate(c.nextReviewDate)}`}</Text>
-      </Pressable>
+      </ListItem>
       {confirming === c.id ? (
         <View style={{ gap: 6 }}>
           <P>{ko.review.confirmDelete}</P>

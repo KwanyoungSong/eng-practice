@@ -19,6 +19,13 @@ export class LatencyRecorder {
   speechEnd() {
     this.start = this.now();
   }
+  /** 재지 않을 턴 (텍스트·고친 발화·오류·끝내기) */
+  cancel() {
+    this.start = null;
+  }
+  get pending() {
+    return this.start !== null;
+  }
   ttsStart() {
     if (this.start === null) return;
     this.samples.push(this.now() - this.start);

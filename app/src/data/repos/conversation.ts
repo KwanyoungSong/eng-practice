@@ -59,9 +59,8 @@ export class ConversationRepo {
       let ord = 0;
       for (const c of f.corrections)
         await this.db.runAsync(
-          "INSERT INTO correction (id, conversation_id, ord, original, corrected, natural, explanation_ko) VALUES (?, ?, ?, ?, ?, ?, ?)",
-          // meaningKo는 v1 스키마에 컬럼이 없어 explanation 과 함께 JSON으로 보관하지 않고, 카드 생성 시 피드백 응답에서 바로 쓴다
-          [newId(), conversationId, ord++, c.original, c.corrected, c.natural, c.explanationKo],
+          "INSERT INTO correction (id, conversation_id, ord, original, corrected, natural, explanation_ko, meaning_ko) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+          [newId(), conversationId, ord++, c.original, c.corrected, c.natural, c.explanationKo, c.meaningKo || null],
         );
     });
   }
@@ -78,7 +77,7 @@ export class ConversationRepo {
     );
     const fb = await this.db.getFirstAsync<any>("SELECT * FROM feedback WHERE conversation_id = ?", [conversationId]);
     const corrections = (await this.db.getAllAsync<any>("SELECT * FROM correction WHERE conversation_id = ? ORDER BY ord", [conversationId])).map(
-      (r): StoredCorrection => ({ id: r.id, ord: r.ord, original: r.original, corrected: r.corrected, natural: r.natural, explanationKo: r.explanation_ko, retryBestScore: r.retry_best_score }),
+      (r): StoredCorrection => ({ id: r.id, ord: r.ord, original: r.original, corrected: r.corrected, natural: r.natural, explanationKo: r.explanation_ko, ...(r.meaning_ko ? { meaningKo: r.meaning_ko } : {}), retryBestScore: r.retry_best_score }),
     );
     const feedback: FeedbackData | null = fb
       ? {

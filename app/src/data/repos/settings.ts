@@ -54,8 +54,11 @@ export class SettingsRepo {
     return out;
   }
 
+  /** ttsRate·koreanHelp는 현재 레벨 기본값과 다르게 고른 값만 저장한다. 같으면 행을 지워 다시 레벨을 따라간다 (iter-02 ADR-015) */
   async set<K extends keyof Settings>(key: K, value: Settings[K]): Promise<void> {
-    const v = enc(key, value);
+    const followsLevel =
+      (key === "ttsRate" || key === "koreanHelp") && (levelDefaults(await this.storedLevel()) as Partial<Settings>)[key] === value;
+    const v = followsLevel ? null : enc(key, value);
     if (v === null) await this.db.runAsync("DELETE FROM setting WHERE user_id = ? AND key = ?", [this.userId, key]);
     else
       await this.db.runAsync(
@@ -64,11 +67,13 @@ export class SettingsRepo {
       );
   }
 
-  /** 레벨 변경: TTS 기본 속도·한국어 설명도 새 레벨 기본값으로 (REQ-002) [가정] */
+  /** 레벨만 쓴다. 기본 속도·한국어 설명은 직접 고른 값이 없으면 새 레벨 기본값을 따른다 (REQ-002, ADR-015) */
   async setLevel(level: Level): Promise<void> {
     await this.set("level", level);
-    const d = levelDefaults(level);
-    await this.set("ttsRate", d.ttsRate);
-    await this.set("koreanHelp", d.koreanHelp);
+  }
+
+  private async storedLevel(): Promise<Level | null> {
+    const row = await this.db.getFirstAsync<{ value: string }>("SELECT value FROM setting WHERE user_id = ? AND key = 'level'", [this.userId]);
+    return (row?.value as Level | undefined) ?? null;
   }
 }

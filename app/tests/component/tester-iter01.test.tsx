@@ -1,4 +1,4 @@
-// tester (iter-01 5단계) 독립 컴포넌트 검증 — REQ-008/009/011/012/019, 30-design §6 계약(history ≤ 24)
+// tester (iter-01 5단계) 독립 컴포넌트 검증 — REQ-008/009/011/012/019, 30-design §6 계약(history ≤ 25, iter-02 ADR-010)
 import "../helpers/window";
 import React from "react";
 import { act, fireEvent, screen, cleanup } from "@testing-library/react-native";
@@ -12,8 +12,8 @@ import { TutorApiError } from "../../src/services/tutorApi";
 
 beforeEach(() => { resetStores(); setWindow(390, 844); });
 
-/** 30-design §6: "history 24개(12턴×2)" — 프록시 validate.ts MAX_HISTORY 와 같은 값 */
-const CONTRACT_MAX_HISTORY = 24;
+/** iter-02 30-design §6: 시작 대사 1 + 12턴×2 = 25 — 프록시 validate.ts MAX_HISTORY 와 같은 값 */
+const CONTRACT_MAX_HISTORY = 25;
 const reply = (text: string, extra = {}) => ({ reply: text, shouldEnd: false, clarification: false, sayThis: null, ...extra });
 
 async function setup(level: "BEG" | "INT" | "ADV" = "INT", lessonId = "INT-TRV-01", online = true) {
@@ -31,12 +31,11 @@ async function begin(m: any) {
 }
 async function voiceTurn(m: any, text: string) {
   await fireEvent.press(screen.getByTestId("rp-mic"));
-  await act(async () => m.stt.say(text, null));
-  await fireEvent.press(screen.getByTestId("rp-send-recognized"));
+  await act(async () => m.stt.say(text, null)); // 인식이 끝나면 자동 전송 (iter-02 ADR-011)
 }
 
 describe("TC-008 역할극 → 피드백 계약 (REQ-008, REQ-012, §6)", () => {
-  it("TC-008-05 경계: 최대 12턴을 채운 대화의 피드백 요청 history가 계약 상한(24) 이내여야 한다", async () => {
+  it("TC-008-05 경계: 최대 12턴을 채운 대화의 피드백 요청 history가 계약 상한(25) 이내여야 한다", async () => {
     const m = await setup();
     m.api.turn.mockResolvedValue(reply("Sure."));
     await begin(m);
@@ -55,11 +54,11 @@ describe("TC-008 역할극 → 피드백 계약 (REQ-008, REQ-012, §6)", () => 
     await act(async () => {});
     expect(m.api.feedback).toHaveBeenCalledTimes(1);
     const sent = m.api.feedback.mock.calls[0][0].history;
-    // 실제: 시작 대사 1 + (사용자 12 + AI 12) = 25 → 프록시가 400 INVALID_REQUEST 로 거부 (proxy/tests/tester-contract.test.ts TC-P-04)
+    // 시작 대사 1 + (사용자 12 + AI 12) = 25 (프록시 쪽 검증: proxy/tests/tester-contract.test.ts TC-P-04)
     expect(sent.length).toBeLessThanOrEqual(CONTRACT_MAX_HISTORY);
   });
 
-  it("TC-008-06 정상: 턴 요청 history는 시작 대사부터 시간순, 12번째 턴도 24 이내", async () => {
+  it("TC-008-06 정상: 턴 요청 history는 시작 대사부터 시간순, 12번째 턴도 25 이내", async () => {
     const m = await setup();
     m.api.turn.mockResolvedValue(reply("Okay."));
     await begin(m);

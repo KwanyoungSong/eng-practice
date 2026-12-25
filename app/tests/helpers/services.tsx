@@ -7,14 +7,16 @@ import { freshRepos } from "./db";
 import { useSettingsStore } from "../../src/state/settingsStore";
 import { useLessonSession } from "../../src/state/lessonSession";
 import { useConversationSession } from "../../src/state/conversationSession";
-import type { ListenHandlers, SttEngine, TtsEngine } from "../../src/services/speech";
+import { ROLEPLAY_TIMING } from "../../src/components/useRoleplayLoop";
+import type { ListenHandle, ListenHandlers, ListenOptions, SttEngine, TtsEngine } from "../../src/services/speech";
 
 export class FakeTts implements TtsEngine {
   spoken: { text: string; rate: number; voiceId?: string | null }[] = [];
   private done: (() => void) | null = null;
-  speak(text: string, o: { rate: number; voiceId?: string | null; onDone(): void }) {
+  speak(text: string, o: { rate: number; voiceId?: string | null; onStart?(): void; onDone(): void }) {
     this.spoken.push({ text, rate: o.rate, voiceId: o.voiceId });
     this.done = o.onDone;
+    o.onStart?.();
   }
   stop() { this.done = null; }
   finish() { const d = this.done; this.done = null; d?.(); }
@@ -25,14 +27,30 @@ export class FakeStt implements SttEngine {
   perm: "granted" | "denied" | "blocked" | "undetermined" = "granted";
   caps = { available: true, onDevice: true, persist: true };
   handlers: ListenHandlers | null = null;
+  options: ListenOptions | undefined;
+  cancelled = 0;
   requested = 0;
   listening = false;
   async permission() { return this.perm; }
   async requestPermission() { this.requested++; return this.perm; }
   async capabilities() { return this.caps; }
-  listen(h: ListenHandlers) { this.handlers = h; this.listening = true; return { stop: () => { this.listening = false; } }; }
-  say(text: string, uri: string | null = "file:///cache/recordings/r.wav") { this.listening = false; this.handlers?.onFinal(text, uri); }
-  fail(code: Parameters<ListenHandlers["onError"]>[0]) { this.listening = false; this.handlers?.onError(code); }
+  listen(h: ListenHandlers, o?: ListenOptions): ListenHandle {
+    this.handlers = h;
+    this.options = o;
+    this.listening = true;
+    return {
+      stop: () => { this.listening = false; },
+      cancel: () => {
+        if (this.handlers !== h) return;
+        this.cancelled++;
+        this.listening = false;
+        this.handlers = null;
+      },
+    };
+  }
+  private take() { const h = this.handlers; this.handlers = null; this.listening = false; return h; }
+  say(text: string, uri: string | null = "file:///cache/recordings/r.wav") { return this.take()?.onFinal(text, uri); }
+  fail(code: Parameters<ListenHandlers["onError"]>[0]) { this.take()?.onError(code); }
 }
 
 export async function makeServices(over: Partial<AppServices> = {}) {
@@ -54,6 +72,7 @@ export async function makeServices(over: Partial<AppServices> = {}) {
 }
 
 export function resetStores() {
+  ROLEPLAY_TIMING.editHoldMs = 0; // 고치기 창을 따로 보는 테스트만 값을 준다
   useSettingsStore.getState().reset();
   useLessonSession.getState().reset();
   useConversationSession.getState().reset();

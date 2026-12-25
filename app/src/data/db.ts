@@ -1,12 +1,13 @@
 // TASK-016 DB 열기·마이그레이션(PRAGMA user_version)·app_user (ADR-003)
 import * as SQLite from "expo-sqlite";
 import { MIGRATION_001 } from "./migrations/001_init";
+import { MIGRATION_002 } from "./migrations/002_correction_meaning";
 import { newId } from "../lib/id";
 
 /** 앱이 쓰는 expo-sqlite API 부분집합 (테스트는 node:sqlite 목) */
 export type Db = Pick<SQLite.SQLiteDatabase, "execAsync" | "runAsync" | "getAllAsync" | "getFirstAsync" | "withTransactionAsync">;
 
-export const MIGRATIONS: string[] = [MIGRATION_001];
+export const MIGRATIONS: string[] = [MIGRATION_001, MIGRATION_002];
 export const DB_NAME = "eng-practice.db";
 
 export async function openAppDb(name = DB_NAME): Promise<Db> {
@@ -16,13 +17,17 @@ export async function openAppDb(name = DB_NAME): Promise<Db> {
   return db;
 }
 
+/** 마이그레이션 1개와 user_version 갱신을 한 트랜잭션으로 묶는다 (ALTER TABLE 은 두 번 실행하면 오류) */
 export async function migrate(db: Db): Promise<number> {
   const row = await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version");
   let v = row?.user_version ?? 0;
   while (v < MIGRATIONS.length) {
-    await db.execAsync(MIGRATIONS[v]);
-    v++;
-    await db.execAsync(`PRAGMA user_version = ${v}`);
+    const next = v + 1;
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(MIGRATIONS[next - 1]);
+      await db.execAsync(`PRAGMA user_version = ${next}`);
+    });
+    v = next;
   }
   return v;
 }

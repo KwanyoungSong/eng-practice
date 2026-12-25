@@ -1,5 +1,6 @@
 // 레슨·진단·루틴 콘텐츠 스키마 (30-design §5.3, §5.4). zod로 검증한다.
 import { z } from "zod";
+import { basicTokens, containsTokens } from "../lib/compare/normalize";
 
 export const LEVELS = ["BEG", "INT", "ADV"] as const;
 export const SITUATIONS = ["BIZ", "DAY", "TRV"] as const;
@@ -11,6 +12,9 @@ export type RoutineStepId = (typeof ROUTINE_STEP_IDS)[number];
 
 export const LESSON_ID_RE = /^(BEG|INT|ADV)-(BIZ|DAY|TRV)-\d{2}$/;
 export const HANGUL_RE = /[가-힣]/;
+
+/** aiRules 에 넣지 않는 문장 (시점 규칙은 프록시 턴 단계가 정한다, iter-02 30-design §7.2) */
+export const CLOSING_RULE_RE = /마무리를 유도/;
 
 const noHangul = (label: string) =>
   z.string().min(1).refine((s) => !HANGUL_RE.test(s), { message: `${label}: 영어 필드에 한글이 있으면 안 됩니다` });
@@ -53,7 +57,7 @@ export const LessonSchema = z
     sceneKo: z.string().min(1),
     personaNote: z.string().optional(),
     targetExpressions: z
-      .array(z.strictObject({ en: noHangul("targetExpressions.en"), ko: z.string().optional() }))
+      .array(z.strictObject({ en: noHangul("targetExpressions.en"), ko: z.string().regex(HANGUL_RE, "targetExpressions.ko: 한국어 뜻이 필요합니다") }))
       .length(5),
     modelDialogue: z
       .array(
@@ -73,6 +77,8 @@ export const LessonSchema = z
           ko: z.string().min(1),
           tipKo: z.string().min(1),
           aliases: z.record(z.string(), z.array(z.string().min(1))).optional(),
+          /** 아무 말이나 허용하는 자리. en 안의 단어를 그대로 적는다 (iter-02 ADR-013) */
+          wildcards: z.array(z.string().min(1)).optional(),
           splitAt: z.number().int().min(1).optional(),
         }),
       )
@@ -85,6 +91,23 @@ export const LessonSchema = z
     if (lv !== l.level) ctx.addIssue({ code: "custom", message: `id 접두(${lv})와 level(${l.level})이 다릅니다`, path: ["id"] });
     if (si !== l.situation)
       ctx.addIssue({ code: "custom", message: `id 상황(${si})과 situation(${l.situation})이 다릅니다`, path: ["id"] });
+    l.shadowing.forEach((it, i) => {
+      const en = basicTokens(it.en);
+      const wild = it.wildcards ?? [];
+      const keys = Object.keys(it.aliases ?? {});
+      for (const [field, words] of [["wildcards", wild], ["aliases", keys]] as const)
+        for (const w of words)
+          if (!containsTokens(en, basicTokens(w)))
+            ctx.addIssue({ code: "custom", message: `${field} "${w}"이(가) 문장 안에 없습니다`, path: ["shadowing", i, field] });
+      const wildToks = new Set(wild.flatMap(basicTokens));
+      for (const k of keys)
+        if (basicTokens(k).some((t) => wildToks.has(t)))
+          ctx.addIssue({ code: "custom", message: `"${k}"이(가) wildcards와 aliases에 함께 있습니다`, path: ["shadowing", i, "wildcards"] });
+    });
+    if (/\?["'”’)]*\s*$/.test(l.modelDialogue[l.modelDialogue.length - 1]?.en ?? ""))
+      ctx.addIssue({ code: "custom", message: "모범 대화의 마지막 줄은 물음표로 끝나면 안 됩니다", path: ["modelDialogue"] });
+    if (l.scenario.aiRules.some((r) => CLOSING_RULE_RE.test(r)))
+      ctx.addIssue({ code: "custom", message: "마무리 유도 시점은 closingPrompt가 정합니다 (aiRules에서 빼세요)", path: ["scenario", "aiRules"] });
     const ids = l.scenario.successCriteria.map((c) => c.id);
     if (new Set(ids).size !== ids.length)
       ctx.addIssue({ code: "custom", message: "successCriteria.id 중복", path: ["scenario", "successCriteria"] });

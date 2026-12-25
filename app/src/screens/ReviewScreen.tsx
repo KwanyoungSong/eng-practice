@@ -1,14 +1,16 @@
 // S10 복습 세션 (REQ-014): 오늘 카드 순서 → 말하기 → 단어 비교 → SRS 갱신
 import React, { useEffect, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { View } from "react-native";
 import { ko } from "../i18n/ko";
 import { useServices } from "../services/context";
 import { useSettingsStore } from "../state/settingsStore";
 import { useLessonSession } from "../state/lessonSession";
 import type { ReviewCard } from "../data/repos/review";
 import { compareSentence, CompareResult } from "../lib/compare/align";
+import { compareHintsFor } from "../lib/compare/hints";
+import { ListenHandle, VOICE_END_SILENCE_MS } from "../services/speech";
 import { routeForStep } from "../lib/lessonFlow";
-import { Button, H1, P, Screen, theme, TwoPane, useLayout, VerdictBadge } from "../components/ui";
+import { Button, H1, ListRow, P, Screen, theme, TwoPane, useLayout, VerdictBadge } from "../components/ui";
 import { WordDiff } from "../components/WordDiff";
 import { MicPermissionModal } from "../components/MicPermissionModal";
 import { useMicCheck } from "../components/useMicCheck";
@@ -23,10 +25,11 @@ export function ReviewScreen({ from, lessonId }: { from?: string; lessonId?: str
   const [idx, setIdx] = useState(0);
   const [res, setRes] = useState<{ r: CompareResult; card: ReviewCard } | null>(null);
   const [listening, setListening] = useState(false);
-  const handle = useRef<{ stop(): void } | null>(null);
+  const [again, setAgain] = useState(false);
+  const handle = useRef<ListenHandle | null>(null);
   useEffect(() => {
     s.repos.reviews.due(s.today()).then(setCards);
-    return () => handle.current?.stop();
+    return () => handle.current?.cancel();
   }, [s]);
 
   const finish = () => {
@@ -49,18 +52,24 @@ export function ReviewScreen({ from, lessonId }: { from?: string; lessonId?: str
   const speak = () => {
     if (!mic.micOk) return mic.setIssue(mic.issue);
     setListening(true);
+    setAgain(false);
     handle.current = s.stt.listen({
       onFinal: async (text) => {
         setListening(false);
-        const r = compareSentence(card.backEn, text);
+        if (!text) return setAgain(true); // 빈 인식은 채점하지 않는다 (카드 그대로)
+        const lesson = await s.content.getLesson(card.sourceLessonId).catch(() => null); // 레슨이 없으면 문장만으로 비교
+        const hints = lesson ? compareHintsFor(lesson, card.backEn) : {};
+        const r = compareSentence(card.backEn, text, hints.aliases, hints.wildcards);
         const updated = await s.repos.reviews.applyResult(card.id, r.score, s.today());
         setRes({ r, card: updated });
       },
       onError: (code) => {
         setListening(false);
         if (code === "PERMISSION_DENIED" || code === "NOT_SUPPORTED") mic.setIssue(code);
+        else if (code === "NETWORK") mic.setIssue("OFFLINE_REMOTE");
+        else setAgain(true);
       },
-    });
+    }, { endSilenceMs: VOICE_END_SILENCE_MS });
   };
   const next = () => {
     setRes(null);
@@ -75,6 +84,7 @@ export function ReviewScreen({ from, lessonId }: { from?: string; lessonId?: str
       <P style={{ color: theme.sub }}>{card.contextKo}</P>
       <Button kind="secondary" testID="review-listen" label={ko.review.listen} onPress={() => s.tts.speak(card.backEn, { rate: settings.ttsRate, voiceId: settings.ttsVoiceId, onDone: () => {} })} />
       {!res && <Button testID="review-speak" label={listening ? ko.roleplay.listening : ko.review.speak} disabled={listening} onPress={speak} />}
+      {again && <P testID="review-empty" style={{ color: theme.retry }}>{ko.review.sayAgain}</P>}
       {res && (
         <View testID="review-result" style={{ gap: 6 }}>
           <VerdictBadge verdict={res.r.verdict} score={res.r.score} />
@@ -91,9 +101,7 @@ export function ReviewScreen({ from, lessonId }: { from?: string; lessonId?: str
   const list = (
     <Screen>
       {cards.map((c, i) => (
-        <Pressable key={c.id} style={{ padding: 10, borderRadius: 8, borderWidth: i === idx ? 2 : 1, borderColor: i === idx ? theme.primary : theme.border }}>
-          <Text>{`${i + 1}. ${c.frontKo}`}</Text>
-        </Pressable>
+        <ListRow key={c.id} testID={`review-row-${i}`} current={i === idx}>{`${i + 1}. ${c.frontKo}`}</ListRow>
       ))}
     </Screen>
   );

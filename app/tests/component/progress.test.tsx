@@ -59,3 +59,31 @@ describe("S13 conversation detail", () => {
     expect(screen.getByTestId("layout-tablet")).toBeTruthy();
   });
 });
+
+describe("S12·S13 — iter-02 TASK-061·065", () => {
+  it("S12: 복습 카드 보기 (N장) → /review/cards, 0장이어도 표시", async () => {
+    const { m } = await withOne();
+    await renderWith(<ProgressScreen />, m.s);
+    await fireEvent.press(await screen.findByText("복습 카드 보기 (0장)"));
+    expect(m.nav.push).toHaveBeenCalledWith("/review/cards");
+  });
+  it("S13: 뜻이 있으면 표시, 없으면 줄 자체가 없음", async () => {
+    const { m, cid } = await withOne();
+    const c = { original: "a b c", corrected: "d", natural: "e", explanationKo: "설명" };
+    await m.s.repos.conversations.saveFeedback(cid, { result: "almost", criteria: [], goodPoint: { quote: "", explanationKo: "잘했어요" }, corrections: [{ ...c, meaningKo: "방을 바꾸고 싶어요" }, c], noCorrectionAlternative: null });
+    await renderWith(<ConversationDetailScreen conversationId={cid} />, m.s);
+    expect((await screen.findByTestId("cd-meaning-0")).props.children).toBe("뜻: 방을 바꾸고 싶어요");
+    expect(screen.queryByTestId("cd-meaning-1")).toBeNull();
+    expect(screen.getAllByText("설명: 설명")).toHaveLength(2); // koreanHelp 켜짐
+  });
+  it("S13: koreanHelp 끔 → 항목별 버튼으로 표시", async () => {
+    const { m, cid } = await withOne();
+    await m.s.repos.settings.setLevel("ADV");
+    await renderWith(<ConversationDetailScreen conversationId={cid} />, m.s);
+    await fireEvent.press(await screen.findByTestId("cd-ko-0"));
+    expect(screen.getByText("설명: to 필요")).toBeTruthy();
+    expect(screen.queryByText("잘했어요")).toBeNull();
+    await fireEvent.press(screen.getByTestId("cd-ko-good"));
+    expect(screen.getByText("잘했어요")).toBeTruthy();
+  });
+});

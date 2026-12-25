@@ -60,3 +60,30 @@ describe("S16 done", () => {
     expect((await m.s.repos.reviews.all())).toHaveLength(3);
   });
 });
+
+describe("S16 — iter-02 TASK-066 재진입", () => {
+  it("두 번 열어도 학습 시간·카드는 1회, 두 번째에도 같은 요약", async () => {
+    const m = await makeServices({ now: () => 600_000 });
+    const L = useLessonSession.getState();
+    L.start("INT-TRV-01", 1, 0);
+    L.setShadowResult(1, { score: 50, verdict: "retry", recognized: "x" });
+    for (let i = 0; i < 2; i++) {
+      await renderWith(<DoneScreen lessonId="INT-TRV-01" />, m.s);
+      expect((await screen.findByTestId("done-cards")).props.children).toBe("새 복습 카드 1개");
+      expect(screen.getByTestId("done-time").props.children).toBe("학습 시간 약 10분");
+      await screen.unmount();
+    }
+    expect(await m.s.repos.study.totalSeconds()).toBe(600);
+    expect(await m.s.repos.reviews.all()).toHaveLength(1);
+  });
+  it("새 레슨을 시작하면 다시 기록됨", async () => {
+    const m = await makeServices({ now: () => 60_000 });
+    for (const id of ["INT-TRV-01", "INT-DAY-01"]) {
+      useLessonSession.getState().start(id, 1, 0);
+      await renderWith(<DoneScreen lessonId={id} />, m.s);
+      await screen.findByTestId("done-time");
+      await screen.unmount();
+    }
+    expect(await m.s.repos.study.totalSeconds()).toBe(120);
+  });
+});

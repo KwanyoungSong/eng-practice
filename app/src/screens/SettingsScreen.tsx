@@ -1,6 +1,6 @@
 // S14 설정 (REQ-016, 017, 002)
 import React, { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { ko } from "../i18n/ko";
 import { useServices } from "../services/context";
 import { useSettingsStore } from "../state/settingsStore";
@@ -10,7 +10,7 @@ import { LEVELS } from "../content/schema";
 import { wipeAll } from "../data/db";
 import { makeRepos } from "../data/repos";
 import { useLoad } from "../components/useLoad";
-import { Button, H1, H2, P, Screen, Segmented, theme, Toggle, TwoPane, useLayout } from "../components/ui";
+import { Button, H1, H2, ListItem, P, Screen, Segmented, theme, Toggle, TwoPane, useLayout } from "../components/ui";
 import { PrivacyNotice } from "./OnboardingScreen";
 
 const PREVIEW = "Hi, I'm in room 512, and there's a problem with my room.";
@@ -34,8 +34,9 @@ export function SettingsScreen() {
     s.nav.replace("/onboarding");
   };
 
+  // 내용 조각(View)만 만든다. ScrollView 는 폰 1개, 태블릿 칸마다 1개 (iter-02 §4.5)
   const prefs = (
-    <Screen>
+    <View style={{ gap: 12 }}>
       <H1>{ko.settings.title}</H1>
       <H2>{ko.settings.level}</H2>
       <Segmented testIDPrefix="set-level" value={settings.level ?? "INT"} onChange={(v) => setLevel(repo, v)} options={LEVELS.map((l) => ({ value: l, label: ko.levels[l].name }))} />
@@ -60,23 +61,23 @@ export function SettingsScreen() {
           </View>
         </View>
       )}
-    </Screen>
+    </View>
   );
   const voicePane = (
-    <Screen>
+    <View style={{ gap: 12 }}>
       <H2>{ko.settings.voice}</H2>
       {[{ id: null as string | null, name: ko.settings.voiceDefault, language: "" }, ...(voices ?? [])].map((v) => (
         <View key={v.id ?? "default"} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Pressable testID={`set-voice-${v.id ?? "default"}`} accessibilityRole="radio" accessibilityState={{ selected: settings.ttsVoiceId === v.id }}
-            onPress={() => update(repo, "ttsVoiceId", v.id)} style={{ flex: 1, padding: 10, borderWidth: settings.ttsVoiceId === v.id ? 2 : 1, borderColor: settings.ttsVoiceId === v.id ? theme.primary : theme.border, borderRadius: 8 }}>
+          <ListItem testID={`set-voice-${v.id ?? "default"}`} accessibilityRole="radio" selected={settings.ttsVoiceId === v.id}
+            onPress={() => update(repo, "ttsVoiceId", v.id)} style={{ flex: 1 }}>
             <Text>{`${v.name}${v.language ? ` (${v.language})` : ""}`}</Text>
-          </Pressable>
+          </ListItem>
           <Button kind="secondary" testID={`set-preview-${v.id ?? "default"}`} label={ko.settings.preview}
             onPress={() => s.tts.speak(PREVIEW, { rate: settings.ttsRate, voiceId: v.id, onDone: () => {} })} />
         </View>
       ))}
-    </Screen>
+    </View>
   );
   if (layout === "phone") return <Screen>{prefs}{voicePane}</Screen>;
-  return <TwoPane layout={layout} left={prefs} right={voicePane} />;
+  return <TwoPane layout={layout} left={<Screen>{prefs}</Screen>} right={<Screen>{voicePane}</Screen>} />;
 }

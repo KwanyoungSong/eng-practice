@@ -1,21 +1,21 @@
 // S12 학습 기록·진도 (REQ-015)
 import React from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { ko } from "../i18n/ko";
 import { useServices } from "../services/context";
 import { LEVELS, SITUATIONS } from "../content/schema";
 import { useLoad } from "../components/useLoad";
-import { H1, H2, P, Screen, theme, TwoPane, useLayout } from "../components/ui";
+import { Button, H1, H2, ListItem, P, Screen, theme, TwoPane, useLayout } from "../components/ui";
 
-export function ProgressScreen() {
+export function ProgressScreen({ focusKey = 0 }: { focusKey?: number }) {
   const s = useServices();
   const layout = useLayout();
   const { data } = useLoad(async () => {
-    const [lessons, progress, streak, total, recent] = await Promise.all([
-      s.content.listLessons(), s.repos.progress.all(), s.repos.study.streak(s.today()), s.repos.study.totalSeconds(), s.repos.conversations.recent(10),
+    const [lessons, progress, streak, total, recent, cards] = await Promise.all([
+      s.content.listLessons(), s.repos.progress.all(), s.repos.study.streak(s.today()), s.repos.study.totalSeconds(), s.repos.conversations.recent(10), s.repos.reviews.all(),
     ]);
-    return { lessons, progress, streak, total, recent };
-  }, [s]);
+    return { lessons, progress, streak, total, recent, cardCount: cards.length };
+  }, [s, focusKey]);
   if (!data) return <Screen><P>{ko.common.loading}</P></Screen>;
   const titleOf = (id: string) => data.lessons.find((l) => l.id === id)?.title ?? id;
 
@@ -45,17 +45,17 @@ export function ProgressScreen() {
     <View style={{ gap: 4 }}>
       <P testID="pg-streak">{ko.progress.streak(data.streak)}</P>
       <P testID="pg-total">{ko.progress.total(Math.round(data.total / 60))}</P>
+      <Button kind="secondary" testID="pg-cards" label={ko.progress.cards(data.cardCount)} onPress={() => s.nav.push("/review/cards")} />
     </View>
   );
   const recent = (
     <View style={{ gap: 6 }}>
       <H2>{ko.progress.recent}</H2>
       {data.recent.length === 0 ? <P testID="pg-none">{ko.progress.none}</P> : data.recent.map((c) => (
-        <Pressable key={c.id} testID={`pg-conv-${c.id}`} accessibilityRole="button" onPress={() => s.nav.push(`/progress/conversation/${c.id}`)}
-          style={{ padding: 10, borderWidth: 1, borderColor: theme.border, borderRadius: 8 }}>
+        <ListItem key={c.id} testID={`pg-conv-${c.id}`} onPress={() => s.nav.push(`/progress/conversation/${c.id}`)}>
           <Text>{titleOf(c.lessonId)}</Text>
           <Text style={{ color: theme.sub }}>{`${c.startedAt.slice(0, 10)} · ${c.turnCount}턴`}</Text>
-        </Pressable>
+        </ListItem>
       ))}
     </View>
   );

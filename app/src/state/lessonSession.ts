@@ -7,6 +7,8 @@ import type { TtsRate } from "../data/repos/settings";
 
 export interface ShadowResult { score: number; verdict: Verdict; bestScore: number; recognized: string }
 
+export interface WrapupSummary { created: number; minutes: number }
+
 export interface LessonSessionState {
   lessonId: string | null;
   step: RoutineStepId | null;
@@ -17,6 +19,9 @@ export interface LessonSessionState {
   recordingUris: string[];
   conversationId: string | null;
   feedback: FeedbackData | null;
+  /** 마무리(S16) 1회 실행 표시와 저장된 요약 — 다시 들어와도 카드·시간을 또 기록하지 않는다 (ISS-021) */
+  wrapupStarted: boolean;
+  wrapup: WrapupSummary | null;
   startedAtMs: number | null;
   /** 앱 백그라운드 시간 (학습 시간에서 뺀다, 30-design §5.2) */
   pausedMs: number;
@@ -32,11 +37,14 @@ export interface LessonSessionState {
   addRecording(uri: string): void;
   setConversation(id: string | null): void;
   setFeedback(f: FeedbackData | null): void;
+  /** 처음이면 true (이후 호출은 false) */
+  beginWrapup(): boolean;
+  setWrapup(w: WrapupSummary): void;
   reset(): void;
 }
 
 const initial = {
-  lessonId: null, step: null, rate: 1.0 as TtsRate, shadowResults: {}, recordingUris: [], conversationId: null, feedback: null, startedAtMs: null, pausedMs: 0, bgSinceMs: null as number | null,
+  lessonId: null, step: null, rate: 1.0 as TtsRate, shadowResults: {}, recordingUris: [], conversationId: null, feedback: null, wrapupStarted: false, wrapup: null, startedAtMs: null, pausedMs: 0, bgSinceMs: null as number | null,
 };
 
 export const useLessonSession = create<LessonSessionState>((set, get) => ({
@@ -64,5 +72,11 @@ export const useLessonSession = create<LessonSessionState>((set, get) => ({
   addRecording: (uri) => set((s) => ({ recordingUris: [...s.recordingUris, uri] })),
   setConversation: (conversationId) => set({ conversationId }),
   setFeedback: (feedback) => set({ feedback }),
+  beginWrapup: () => {
+    if (get().wrapupStarted) return false;
+    set({ wrapupStarted: true });
+    return true;
+  },
+  setWrapup: (wrapup) => set({ wrapup }),
   reset: () => set({ ...initial }),
 }));

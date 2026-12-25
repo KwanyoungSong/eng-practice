@@ -4,7 +4,7 @@ import { ApiError } from "../errors";
 import { buildFeedback } from "../prompts/build";
 import type { LlmProvider } from "../providers/llm";
 import type { FeedbackRequest, Scenario } from "../validate";
-import { isQuoteOf, TIMEOUTS } from "./common";
+import { HANGUL_RE, isQuoteOf, TIMEOUTS } from "./common";
 
 const FbOut = z.object({
   criteria: z.array(z.object({ id: z.string(), met: z.boolean(), quote: z.string().nullable().optional() })),
@@ -21,6 +21,8 @@ export function resultOf(metCount: number, j: Scenario["judgement"]): "success" 
   return "retry";
 }
 
+const isEnglish = (s: string) => s.trim().length > 0 && !HANGUL_RE.test(s);
+
 export function postProcessFeedback(raw: FeedbackOut, scenario: Scenario, userTexts: string[]) {
   const byId = new Map(raw.criteria.map((c) => [c.id, c]));
   const criteria = scenario.successCriteria.map((sc) => {
@@ -28,10 +30,11 @@ export function postProcessFeedback(raw: FeedbackOut, scenario: Scenario, userTe
     return { id: sc.id, met: !!c?.met, quote: c && isQuoteOf(c.quote, userTexts) ? c.quote! : null };
   });
   const corrections = raw.corrections
-    .filter((c) => isQuoteOf(c.original, userTexts))
+    .filter((c) => isQuoteOf(c.original, userTexts) && isEnglish(c.corrected) && isEnglish(c.natural))
     .slice(0, MAX_CORRECTIONS)
     .map((c) => ({ original: c.original, corrected: c.corrected, natural: c.natural, meaningKo: c.meaningKo ?? "", explanationKo: c.explanationKo }));
-  const alt = corrections.length ? null : raw.noCorrectionAlternative ?? null;
+  const rawAlt = raw.noCorrectionAlternative;
+  const alt = !corrections.length && rawAlt && isEnglish(rawAlt.en) ? rawAlt : null;
   if (!corrections.length && !alt) throw new ApiError("UPSTREAM_BAD_OUTPUT", "noCorrectionAlternative missing");
   return {
     criteria,

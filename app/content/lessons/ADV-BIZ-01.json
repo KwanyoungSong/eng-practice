@@ -10,19 +10,24 @@
   "sceneKo": "공급업체 견적이 예산보다 15% 높다. 장기 계약을 조건으로 가격 조정을 협상하고 결론을 미룬다",
   "targetExpressions": [
     {
-      "en": "That's a bit higher than we'd budgeted for."
+      "en": "That's a bit higher than we'd budgeted for.",
+      "ko": "저희가 잡은 예산보다 좀 높네요."
     },
     {
-      "en": "Is there any flexibility on the price?"
+      "en": "Is there any flexibility on the price?",
+      "ko": "가격 조정 여지가 있을까요?"
     },
     {
-      "en": "If we commit to a two-year contract, could you…?"
+      "en": "If we commit to a two-year contract, could you…?",
+      "ko": "2년 계약을 약속하면 …해 주실 수 있을까요?"
     },
     {
-      "en": "Let me run this by my team."
+      "en": "Let me run this by my team.",
+      "ko": "팀과 검토해 볼게요."
     },
     {
-      "en": "I think we can meet you halfway."
+      "en": "I think we can meet you halfway.",
+      "ko": "중간 정도에서 맞출 수 있을 것 같아요."
     }
   ],
   "modelDialogue": [
@@ -33,7 +38,7 @@
       "ko": "다시 연락 주셔서 감사해요. 제안서 검토해 보셨어요?"
     },
     {
-      "speaker": "Buyer",
+      "speaker": "You",
       "role": "user",
       "en": "I have, thanks. To be honest, it's a bit higher than we'd budgeted for — about fifteen percent over. Is there any flexibility on the price?",
       "ko": "네, 봤어요. 솔직히 저희가 잡은 예산보다 좀 높아요 — 15% 정도 초과예요. 가격 조정 여지가 있을까요?"
@@ -45,7 +50,7 @@
       "ko": "무슨 말씀인지 알아요. 그 가격에 이미 대량 할인이 들어가 있어서 여유가 많진 않아요. 다만 3년 계약을 고려하신다면 뭔가 해 드릴 수 있을지도 몰라요."
     },
     {
-      "speaker": "Buyer",
+      "speaker": "You",
       "role": "user",
       "en": "Three years is a big commitment for us. If we commit to a two-year contract, could you bring it down to fifty thousand?",
       "ko": "3년은 저희에겐 부담이 커요. 2년 계약을 약속하면 5만 달러로 낮춰 주실 수 있을까요?"
@@ -57,7 +62,7 @@
       "ko": "5만은 무리예요. 5만 4천 정도까지는 맞춰 드릴 수 있을 것 같아요."
     },
     {
-      "speaker": "Buyer",
+      "speaker": "You",
       "role": "user",
       "en": "I think we can meet you halfway at fifty-two. Let me run this by my team, and I'll get back to you by Friday.",
       "ko": "중간인 5만 2천에서 맞출 수 있을 것 같아요. 팀과 검토해 보고 금요일까지 답을 드릴게요."
@@ -117,7 +122,12 @@
     {
       "en": "What if we paid the full year upfront — would that change anything?",
       "ko": "1년 치를 선불로 내면 달라지는 게 있을까요?",
-      "tipKo": "가정의 제안 \"What if we + 과거형\""
+      "tipKo": "가정의 제안 \"What if we + 과거형\"",
+      "aliases": {
+        "upfront": [
+          "up front"
+        ]
+      }
     },
     {
       "en": "I'm not in a position to sign off on that today.",
@@ -190,7 +200,7 @@
       "almostMin": 3
     },
     "maxTurns": 12,
-    "closingPrompt": "Is there anything else you want to go over before we wrap up?",
+    "closingPrompt": "So, where does that leave us — is this something you could sign off on today?",
     "aiRules": [
       "한 턴 60단어 이하, 자연스러운 비즈니스 구어(관용 표현 허용: \"a stretch\", \"I hear you\", \"on my end\").",
       "사용자가 금액 없이 \"더 싸게\"만 말하면 \"What number did you have in mind?\".",

@@ -14,8 +14,19 @@ export function toApiError(e: unknown): ApiError {
 export const normQuote = (s: string) =>
   s.toLowerCase().replace(/[’‘]/g, "'").replace(/[^a-z0-9'\s]/g, " ").replace(/\s+/g, " ").trim();
 
+const quoteWords = (s: string) => normQuote(s).split(" ").filter(Boolean);
+export const MIN_QUOTE_WORDS = 3;
+
+/**
+ * 인용 검사 (iter-02 30-design §6, ISS-018): 단어 배열이 사용자 발화 하나 안에 연속으로 나오고,
+ * 3단어 이상이거나 그 발화 단어 수의 50% 이상이어야 한다.
+ */
 export function isQuoteOf(quote: string | null | undefined, userTexts: string[]): boolean {
-  if (!quote) return false;
-  const q = normQuote(quote);
-  return q.length > 0 && userTexts.some((t) => normQuote(t).includes(q));
+  const q = quoteWords(quote ?? "");
+  if (!q.length) return false;
+  return userTexts.some((t) => {
+    const u = quoteWords(t);
+    if (q.length < MIN_QUOTE_WORDS && q.length < u.length * 0.5) return false;
+    return u.some((_, i) => q.every((w, j) => u[i + j] === w));
+  });
 }

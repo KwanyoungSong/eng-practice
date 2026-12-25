@@ -1,5 +1,5 @@
 // S16 마무리 (REQ-004 6단계, 013, 015): 카드 생성(중복 제외)·학습 시간 기록·요약
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import { View } from "react-native";
 import { ko } from "../i18n/ko";
 import { useServices } from "../services/context";
@@ -14,12 +14,14 @@ export function DoneScreen({ lessonId }: { lessonId: string }) {
   const s = useServices();
   const layout = useLayout();
   const lesson = useLesson(lessonId);
-  const [summary, setSummary] = useState<{ created: number; minutes: number } | null>(null);
-  const ran = useRef(false);
+  const stored = useLessonSession((x) => x.wrapup);
+  // "홈으로"에서 세션을 비운 뒤 화면이 사라질 때까지 요약을 그대로 보여 준다
+  const shown = useRef(stored);
+  if (stored) shown.current = stored;
+  const summary = shown.current;
 
   useEffect(() => {
-    if (!lesson || ran.current) return;
-    ran.current = true;
+    if (!lesson || !useLessonSession.getState().beginWrapup()) return;
     (async () => {
       const sess = useLessonSession.getState();
       const today = s.today();
@@ -29,7 +31,7 @@ export function DoneScreen({ lessonId }: { lessonId: string }) {
       const secs = sess.elapsedSeconds(s.now());
       await s.repos.study.addSeconds(today, secs);
       s.recordings.clear(); // NFR-05b 레슨 종료 시 녹음 삭제
-      setSummary({ created, minutes: Math.round(secs / 60) });
+      useLessonSession.getState().setWrapup({ created, minutes: Math.round(secs / 60) });
     })();
   }, [lesson, s]);
 

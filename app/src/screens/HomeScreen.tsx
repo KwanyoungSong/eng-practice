@@ -9,7 +9,7 @@ import { useSettingsStore } from "../state/settingsStore";
 import { Button, H1, H2, P, Screen, Segmented, theme, TwoPane, useLayout } from "../components/ui";
 import { useLoad } from "../components/useLoad";
 
-export function HomeScreen() {
+export function HomeScreen({ focusKey = 0 }: { focusKey?: number }) {
   const s = useServices();
   const layout = useLayout();
   const level = useSettingsStore((x) => x.settings.level) ?? "INT";
@@ -21,7 +21,7 @@ export function HomeScreen() {
       s.content.listLessons(), s.repos.progress.all(), s.repos.reviews.due(s.today()), s.repos.study.streak(s.today()), s.isOnline(),
     ]);
     return { all, progress, dueCount: due.length, streak, online };
-  }, [s]);
+  }, [s, focusKey]);
 
   if (!data) return <Screen><P>{ko.common.loading}</P></Screen>;
   const lessons = lessonsFor(data.all, level, situation);

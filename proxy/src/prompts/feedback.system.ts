@@ -9,6 +9,9 @@ export function feedbackSystem(p: {
     `Scene character: ${p.scenario.aiRole.name}. User goal (Korean): ${p.scenario.userGoalKo}`,
     `Success criteria (decide "met" for each, quoting the user utterance that shows it):`,
     ...p.scenario.successCriteria.map((c) => `- ${c.id}: ${c.checkForAi}`),
+    ...(p.targetExpressions?.length
+      ? [`Target expressions of this lesson (use them for correction priority 2 and for "goodPoint"):`, ...p.targetExpressions.map((en) => `- ${en}`)]
+      : []),
     `Correction priorities (pick up to 3 in this order):`,
     ...p.priorities.map((x) => `- ${x}`),
     `Rules:`,

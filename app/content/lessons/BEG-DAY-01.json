@@ -10,19 +10,24 @@
   "sceneKo": "카페 카운터에서 음료 크기·종류를 고르고, 매장/포장을 말하고, 카드로 계산한다",
   "targetExpressions": [
     {
-      "en": "Can I get a small latte, please?"
+      "en": "Can I get a small latte, please?",
+      "ko": "작은 사이즈 라떼 주세요."
     },
     {
-      "en": "For here, please."
+      "en": "For here, please.",
+      "ko": "먹고 갈게요."
     },
     {
-      "en": "Can I pay by card?"
+      "en": "Can I pay by card?",
+      "ko": "카드로 계산해도 되나요?"
     },
     {
-      "en": "No sugar, please."
+      "en": "No sugar, please.",
+      "ko": "설탕은 빼 주세요."
     },
     {
-      "en": "That's all, thanks."
+      "en": "That's all, thanks.",
+      "ko": "그거면 돼요, 고마워요."
     }
   ],
   "modelDialogue": [
@@ -33,7 +38,7 @@
       "ko": "안녕하세요! 뭐 드릴까요?"
     },
     {
-      "speaker": "Customer",
+      "speaker": "You",
       "role": "user",
       "en": "Hi. Can I get a small latte, please?",
       "ko": "안녕하세요. 작은 사이즈 라떼 주세요."
@@ -45,7 +50,7 @@
       "ko": "네. 따뜻한 걸로요, 아이스로요?"
     },
     {
-      "speaker": "Customer",
+      "speaker": "You",
       "role": "user",
       "en": "Hot. No sugar, please.",
       "ko": "따뜻한 걸로요. 설탕은 빼 주세요."
@@ -57,7 +62,7 @@
       "ko": "알겠습니다. 더 필요하신 건요?"
     },
     {
-      "speaker": "Customer",
+      "speaker": "You",
       "role": "user",
       "en": "That's all, thanks. Can I pay by card?",
       "ko": "그거면 돼요, 고마워요. 카드로 계산해도 되나요?"
@@ -69,7 +74,7 @@
       "ko": "그럼요. 드시고 가세요, 가져가세요?"
     },
     {
-      "speaker": "Customer",
+      "speaker": "You",
       "role": "user",
       "en": "For here, please.",
       "ko": "먹고 갈게요."
@@ -174,7 +179,7 @@
       "almostMin": 3
     },
     "maxTurns": 12,
-    "closingPrompt": "Is there anything else I can get you?",
+    "closingPrompt": "Okay, will that be cash or card?",
     "aiRules": [
       "한 턴 1~2문장, 문장당 12단어 이하, 질문 1개.",
       "사용자가 크기를 말하지 않으면 \"Sure. Small, medium, or large?\".",

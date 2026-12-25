@@ -10,19 +10,24 @@
   "sceneKo": "항공사 카운터에서 여권을 내고, 창가 좌석을 부탁하고, 짐을 부치고, 탑승구를 묻는다",
   "targetExpressions": [
     {
-      "en": "I'd like to check in, please."
+      "en": "I'd like to check in, please.",
+      "ko": "체크인하려고요."
     },
     {
-      "en": "Here's my passport."
+      "en": "Here's my passport.",
+      "ko": "여기 여권이요."
     },
     {
-      "en": "Can I have a window seat?"
+      "en": "Can I have a window seat?",
+      "ko": "창가 자리로 주실 수 있어요?"
     },
     {
-      "en": "I have one bag to check."
+      "en": "I have one bag to check.",
+      "ko": "부칠 가방이 하나 있어요."
     },
     {
-      "en": "Which gate is it?"
+      "en": "Which gate is it?",
+      "ko": "탑승구가 어디예요?"
     }
   ],
   "modelDialogue": [
@@ -33,22 +38,10 @@
       "ko": "안녕하세요! 오늘 어디로 가세요?"
     },
     {
-      "speaker": "Passenger",
+      "speaker": "You",
       "role": "user",
-      "en": "Hi. I'm flying to Los Angeles. I'd like to check in, please.",
-      "ko": "안녕하세요. 로스앤젤레스에 가요. 체크인하려고요."
-    },
-    {
-      "speaker": "Agent",
-      "role": "ai",
-      "en": "Sure. Can I see your passport, please?",
-      "ko": "네. 여권 좀 보여 주시겠어요?"
-    },
-    {
-      "speaker": "Passenger",
-      "role": "user",
-      "en": "Here's my passport.",
-      "ko": "여기 여권이요."
+      "en": "Hi. I'm flying to Los Angeles. I'd like to check in, please. Here's my passport.",
+      "ko": "안녕하세요. 로스앤젤레스에 가요. 체크인하려고요. 여기 여권이요."
     },
     {
       "speaker": "Agent",
@@ -57,7 +50,7 @@
       "ko": "감사합니다. 부치실 짐 있으세요?"
     },
     {
-      "speaker": "Passenger",
+      "speaker": "You",
       "role": "user",
       "en": "Yes, I have one bag to check. Can I have a window seat?",
       "ko": "네, 부칠 가방이 하나 있어요. 창가 자리로 주실 수 있어요?"
@@ -69,10 +62,22 @@
       "ko": "볼게요. 네, 24A예요. 창가 자리예요."
     },
     {
-      "speaker": "Passenger",
+      "speaker": "You",
       "role": "user",
-      "en": "Great, thank you. Which gate is it?",
-      "ko": "좋아요, 감사합니다. 탑승구가 어디예요?"
+      "en": "Great. Which gate is it?",
+      "ko": "좋아요. 탑승구가 어디예요?"
+    },
+    {
+      "speaker": "Agent",
+      "role": "ai",
+      "en": "It's gate 15. Boarding starts at 1:50.",
+      "ko": "15번 탑승구예요. 탑승은 1시 50분에 시작해요."
+    },
+    {
+      "speaker": "You",
+      "role": "user",
+      "en": "Okay, thank you!",
+      "ko": "네, 감사합니다!"
     }
   ],
   "shadowing": [
@@ -84,7 +89,10 @@
     {
       "en": "I'm flying to Los Angeles.",
       "ko": "로스앤젤레스에 가요.",
-      "tipKo": "도시 이름은 바꿔 말해도 돼요"
+      "tipKo": "도시 이름은 바꿔 말해도 돼요",
+      "wildcards": [
+        "Los Angeles"
+      ]
     },
     {
       "en": "Here's my passport.",
@@ -172,7 +180,7 @@
       "almostMin": 3
     },
     "maxTurns": 12,
-    "closingPrompt": "Is there anything else I can help you with?",
+    "closingPrompt": "Before you go, do you have any questions about your flight?",
     "aiRules": [
       "한 턴 1~2문장, 문장당 12단어 이하, 질문 1개.",
       "사용자가 좌석을 말하지 않으면 \"Window or aisle seat?\".",

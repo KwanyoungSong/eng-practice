@@ -33,6 +33,18 @@ describe("conversationSession", () => {
     expect(S().lines.map((l) => l.text)).toEqual(["Hello", "Hi there"]);
     expect(S().turns).toBe(1);
   });
+  it("고치기: sending → idle, revokeLastUser 는 마지막 사용자 줄만 회수 (iter-02 TASK-055)", () => {
+    S().addLine({ speaker: "ai", text: "Hello" });
+    S().revokeLastUser(); // 마지막이 AI 줄이면 무시
+    expect(S().lines).toHaveLength(1);
+    S().transition("sending");
+    S().addLine({ speaker: "user", text: "Hi" });
+    S().setPending({ speaker: "user", text: "Hi" });
+    expect(S().transition("idle")).toBe(true);
+    S().revokeLastUser();
+    expect(S()).toMatchObject({ turns: 0, pending: null });
+    expect(S().lines.map((l) => l.text)).toEqual(["Hello"]);
+  });
   it("힌트·되묻기 카운트", () => {
     S().useHint();
     S().useHint();

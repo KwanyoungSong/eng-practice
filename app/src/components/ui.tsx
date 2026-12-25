@@ -1,6 +1,6 @@
 // TASK-031 공통 UI: useLayout(600 기준), 테마, VerdictBadge(색+글자), TwoPane, Button(최소 48)
-import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextStyle, useWindowDimensions, View, ViewStyle } from "react-native";
+import React, { useRef, useState } from "react";
+import { AccessibilityRole, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextStyle, useWindowDimensions, View, ViewStyle } from "react-native";
 import type { Verdict } from "../lib/compare/align";
 import { ko } from "../i18n/ko";
 
@@ -80,6 +80,42 @@ export function Screen({ children, scroll = true, maxWidth }: { children: React.
   return scroll ? <ScrollView style={{ flex: 1, backgroundColor: theme.bg }}>{inner}</ScrollView> : <View style={{ flex: 1, backgroundColor: theme.bg }}>{inner}</View>;
 }
 
+/**
+ * 키보드가 올라오면 그만큼 아래를 비운다 (iter-02 §4.1).
+ * KeyboardAvoidingView 는 화면 위치를 모르므로, 헤더 높이 등 자기 위치를 재서 offset 으로 준다. [가정] 실기기 확인 TASK-068
+ */
+export function KeyboardSafe({ children }: { children: React.ReactNode }) {
+  const ref = useRef<React.ComponentRef<typeof View>>(null);
+  const [offset, setOffset] = useState(0);
+  return (
+    <View ref={ref} style={{ flex: 1, backgroundColor: theme.bg }} onLayout={() => ref.current?.measureInWindow((_x, y) => setOffset(y))}>
+      <KeyboardAvoidingView testID="keyboard-safe" style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={offset}>
+        {children}
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+/** 누를 수 있는 목록 항목 (44pt 이상, iter-02 §4.5) */
+export function ListItem({ children, onPress, selected = false, disabled = false, testID, accessibilityRole = "button", style }: {
+  children: React.ReactNode; onPress(): void; selected?: boolean; disabled?: boolean; testID?: string; accessibilityRole?: AccessibilityRole; style?: ViewStyle;
+}) {
+  return (
+    <Pressable testID={testID} accessibilityRole={accessibilityRole} accessibilityState={{ selected, disabled }} disabled={disabled} onPress={onPress}
+      style={[s.item, selected && s.itemOn, style]}>
+      {children}
+    </Pressable>
+  );
+}
+/** 누를 수 없는 목록 항목: 테두리 없이 현재 항목만 굵게 */
+export function ListRow({ children, current = false, testID }: { children: React.ReactNode; current?: boolean; testID?: string }) {
+  return (
+    <View testID={testID} style={{ paddingVertical: 8, paddingHorizontal: 10 }}>
+      <Text style={{ color: theme.text, fontWeight: current ? "700" : "400" }}>{children}</Text>
+    </View>
+  );
+}
+
 export const H1 = ({ children }: { children: React.ReactNode }) => <Text accessibilityRole="header" style={s.h1}>{children}</Text>;
 export const H2 = ({ children }: { children: React.ReactNode }) => <Text accessibilityRole="header" style={s.h2}>{children}</Text>;
 export const P = ({ children, style, testID }: { children: React.ReactNode; style?: TextStyle; testID?: string }) => <Text testID={testID} style={[s.p, style]}>{children}</Text>;
@@ -124,6 +160,8 @@ const s = StyleSheet.create({
   h1: { fontSize: 24, fontWeight: "700", color: theme.text },
   h2: { fontSize: 18, fontWeight: "700", color: theme.text },
   p: { fontSize: 16, color: theme.text },
+  item: { minHeight: theme.touch, justifyContent: "center", padding: 10, borderRadius: 8, borderWidth: 1, borderColor: theme.border },
+  itemOn: { borderWidth: 2, borderColor: theme.primary },
   toggle: { minHeight: theme.touch, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   seg: { minHeight: theme.touch, paddingHorizontal: 16, borderRadius: 24, borderWidth: 1, borderColor: theme.border, justifyContent: "center" },
   segOn: { backgroundColor: theme.primary, borderColor: theme.primary },

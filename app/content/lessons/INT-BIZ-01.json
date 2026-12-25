@@ -10,19 +10,24 @@
   "sceneKo": "팀 회의에서 두 가지 출시 일정안 중 하나를 고르고 이유를 말한다. 동료 의견에 일부 동의하고 일부 반대한다",
   "targetExpressions": [
     {
-      "en": "I see your point, but…"
+      "en": "I see your point, but…",
+      "ko": "무슨 말씀인지 알겠지만…"
     },
     {
-      "en": "I'd go with option A, because…"
+      "en": "I'd go with option A, because…",
+      "ko": "저는 A안이요. 왜냐하면…"
     },
     {
-      "en": "That makes sense to me."
+      "en": "That makes sense to me.",
+      "ko": "저도 그게 맞는 것 같아요."
     },
     {
-      "en": "Can I add something here?"
+      "en": "Can I add something here?",
+      "ko": "하나 덧붙여도 될까요?"
     },
     {
-      "en": "To be honest, I'm not sure that'll work."
+      "en": "To be honest, I'm not sure that'll work.",
+      "ko": "솔직히 그게 될지 잘 모르겠어요."
     }
   ],
   "modelDialogue": [
@@ -33,7 +38,7 @@
       "ko": "자, 안이 두 개예요. A안은 3월에 핵심 기능만 넣어 출시하는 거고, B안은 5월까지 기다렸다가 전부 한 번에 출시하는 거예요. 어떻게 생각해요?"
     },
     {
-      "speaker": "Jihoon",
+      "speaker": "You",
       "role": "user",
       "en": "I'd go with option A, because we'd get feedback from real users sooner.",
       "ko": "저는 A안이요. 실제 사용자 피드백을 더 빨리 받을 수 있으니까요."
@@ -45,7 +50,7 @@
       "ko": "음, 무슨 말인지는 알겠는데, 반쯤 완성된 앱이 첫인상을 나쁘게 할까 봐 걱정돼요."
     },
     {
-      "speaker": "Jihoon",
+      "speaker": "You",
       "role": "user",
       "en": "I see your point, but the core features are already working well. To be honest, I'm not sure waiting until May will work. Our competitor is launching in April.",
       "ko": "무슨 말씀인지 알겠지만, 핵심 기능은 이미 잘 돌아가요. 솔직히 5월까지 기다리는 게 괜찮을지 모르겠어요. 경쟁사가 4월에 출시하거든요."
@@ -57,7 +62,7 @@
       "ko": "일리 있네요. 그럼 적어도 3월 전에 주요 기능은 제대로 테스트할 수 있을까요?"
     },
     {
-      "speaker": "Jihoon",
+      "speaker": "You",
       "role": "user",
       "en": "That makes sense to me. Can I add something here? We could release the other features in monthly updates.",
       "ko": "저도 그게 맞는 것 같아요. 하나 덧붙여도 될까요? 나머지 기능은 매달 업데이트로 내면 될 것 같아요."
@@ -178,8 +183,7 @@
       "첫 이유에는 반론 1회(\"I see where you're coming from, but…\").",
       "사용자가 반대만 계속하면 장면 실마리 \"Is there any part of my plan you'd keep?\".",
       "사용자가 절충안을 내거나 반론을 두 번 주고받으면 Mike는 한발 물러나 \"That's a fair point.\"로 합의 쪽으로 간다.",
-      "오류는 턴당 1개만 recast(\"So you'd go with option A because we'd get feedback faster?\")",
-      "10턴이 되도록 C4가 없으면 AI가 \"So what should we tell the team?\"으로 마무리를 유도"
+      "오류는 턴당 1개만 recast(\"So you'd go with option A because we'd get feedback faster?\")"
     ]
   }
 }

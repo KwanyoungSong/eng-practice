@@ -6,10 +6,10 @@
 | 항목 | 값 |
 |------|----|
 | 반복 (iteration) | 02 |
-| 현재 단계 | 3. 설계 (iter-02 시작 — iter-01 30-design r2 기준 개정) |
-| **다음 차례** | **architect** · 입력: iter-01/70-iteration-summary.md §3·§3.1·§4, iter-01/30-design.md (r2), loop/BACKLOG.md · 산출물: iter-02/30-design.md · 병행: planner (아래 "병행 작업") |
+| 현재 단계 | 게이트 B 대기 (iter-02 — 7단계 판정 완료, 종료 조건 5개 중 2개 충족) |
+| **다음 차례** | **사람 (게이트 B)** · 입력: iter-02/70-iteration-summary.md §5 (선택지·추천) · `/gate`로 기록 |
 | 게이트 A (PRD 승인) | 승인 (2026-12-24, 기본값 D1~D3, D4 미정) — iter-02는 새 REQ 없음, 재통과 불필요 |
-| 게이트 B (반복 종료) | iter-01: 진행 승인 (2026-12-24, 선택지 1, S2 ISS-006·011 이월 승인) / iter-02: 대기 전 |
+| 게이트 B (반복 종료) | iter-01: 진행 승인 (2026-12-24, 선택지 1, S2 ISS-006·011 이월 승인) / iter-02: **대기 중** (추천: 선택지 1 — S2 ISS-011 이월 승인 + iter-03 [3] 설계) |
 
 ## 이번 반복 범위 (scope) — iter-02
 > 출처: iter-01/70-iteration-summary.md §4 (게이트 B 선택지 1 승인, 2026-12-24)
@@ -49,22 +49,28 @@
 ## 병행 작업
 | 담당 | 작업 | 산출물 | 상태 |
 |------|------|-------|------|
-| planner | 콘텐츠 보완: ISS-007(레슨 9개 `targetExpressions[].ko`), ISS-004(BEG-DAY-01·BEG-TRV-01·ADV-BIZ-01 closingPrompt 원문), ISS-017(BEG-TRV-01·ADV-TRV-01 모범 대화 끝·화자 표기 통일), ISS-003 해당 문장 표기. architect의 ISS-008(closingPrompt 시점)·ISS-003(aliases 스키마) 결정을 입력으로 받는다 | loop/iter-02/21-lessons-patch.md | 대기 (architect와 병행) |
+| planner | 콘텐츠 보완: ISS-007(레슨 9개 `targetExpressions[].ko`), ISS-004(BEG-DAY-01·BEG-TRV-01·ADV-BIZ-01 closingPrompt 원문), ISS-017(BEG-TRV-01·ADV-TRV-01 모범 대화 끝·화자 표기 통일), ISS-003 해당 문장 표기. **입력 준비됨: iter-02/30-design.md §5.5(파일 형식·closingPrompt 기준)·§7.2(시점).** 표 형식을 스크립트가 읽으므로 그대로 지킨다 | loop/iter-02/21-lessons-patch.md | 완료 (ready, 2026-12-25) — TASK-060 전제 충족, JSON 반영은 developer |
 
 ## 단계 진행 — iter-02
 | 단계 | 담당 | 산출물 | 상태 |
 |------|------|-------|------|
-| 3 설계 | architect | iter-02/30-design.md | 대기 (다음 차례) |
-| 4 개발 | developer | iter-02/40-dev-report.md | 대기 |
-| 5 테스트 | tester | iter-02/50-test-report.md | 대기 |
-| 6 리뷰 | reviewer | iter-02/60-review.md | 대기 |
-| 7 판정 | orchestrator | iter-02/70-iteration-summary.md | 대기 |
+| 3 설계 | architect | iter-02/30-design.md | 완료 (ready, TASK 21개: 048~068) |
+| 4 개발 | developer | iter-02/40-dev-report.md | 완료 (ready, TASK 완료 19 / 부분 2) |
+| 5 테스트 | tester | iter-02/50-test-report.md | 완료 (ready, 판정: 리뷰 진행) |
+| 6 리뷰 | reviewer | iter-02/60-review.md | 완료 (ready, 신규 ISS 9건: S3 4·S4 5) |
+| 7 판정 | orchestrator | iter-02/70-iteration-summary.md | 완료 (ready, 종료 조건 미충족 → 게이트 B 대기) |
 
 > iter-01 결과 요약: 1 리서치·2 기획·3 설계(r2)·4 개발(부분: 완료 37/부분 8/미완료 2)·5 테스트(자동 345/356)·6 리뷰(ISS-008~023)·7 판정 완료 — 종료 조건 5개 중 2개 충족, 게이트 B 선택지 1(이월 승인)로 iter-02 진행. 산출물 loop/iter-01/10~70.
 
 ## 이력 (최신이 위)
 | 일시 | 에이전트 | 내용 |
 |------|---------|------|
+| 2026-12-25 | orchestrator | iter-02 7단계 판정 완료 (70-iteration-summary.md, status: ready). 종료 조건 5개 중 2개 충족(S2 ISS-011 실기기 대기·TASK 19/21·자동 547/552) → **미충족**. 해결 확정 19건, 결정: 다음 16 / 보류 2(022·023) / 이번·기각 0. 40 §4-1·2 사후 승인. 게이트 B 추천: 이월 승인 + iter-03 [3] 설계, iter-03 테스트 전 환경 준비. 사람 판단: ISS-026 심각도, TASK-054 완료 인정. iter-03은 준비하지 않음. 다음 차례 → 사람(게이트 B) |
+| 2026-12-25 | reviewer | iter-02 6단계 교차 리뷰 완료 (60-review.md, status: ready). 신규 ISS-030~038 9건(S1 0·S2 0·S3 4·S4 5), ISS-027에 근거 추가. 주요: ISS-030 "다시 말해 보기"에서 정답 노출, ISS-031 발화 0개도 레슨 완료, ISS-033 음성 인식 지원을 기기 언어로 판단(실기기 확인 필요). scope ISS 19건 해결 판정에 코드 기준 동의, S2 ISS-011은 실기기 확인 대기. 스크린샷 없음 → UX는 코드 기준. 다음 차례 → orchestrator(판정) |
+| 2026-12-25 | tester | iter-02 5단계 테스트 완료 (50-test-report.md, status: ready). 판정 **리뷰 진행** (S1 없음, 실행 가능한 빌드 성공. 네이티브 빌드는 Xcode 없어 미실행). 자동 TC 552건(앱 429·프록시 123, tester 신규 85) 중 547 통과·5 실패(99.1%). scope ISS 19건 해결 확인, ISS-011·014는 실기기 대기로 진행. 신규 ISS-026·027(S3), ISS-028·029(S4), ISS-025 재발 +1. 키 검색 0건. 수동 31항목 환경 대기. 다음 차례 → reviewer |
+| 2026-12-25 | developer | iter-02 4단계 개발 완료 (40-dev-report.md, status: ready). TASK 21개 중 완료 19 / 부분 2(054 중간 상태 기준 미확인, 068 실기기·실키 점검 환경 대기). 앱 382/382·프록시 85/85 통과, 타입·콘텐츠 검증·iOS JS 번들 성공. ISS 19건 해결, ISS-011·014는 실기기 확인 대기로 진행. 설계 목록 밖 테스트 기대값 1건 변경(40 §4-1, 승인 필요). 다음 차례 → tester |
+| 2026-12-25 | planner | iter-02 병행 작업 완료 (21-lessons-patch.md, status: ready). A 목표 표현 뜻 45행(ISS-007), B closingPrompt 3행(ISS-004), C 모범 대화 9개 레슨 66줄(ISS-017: 사용자 화자 `You`로 통일, BEG-TRV-01·ADV-TRV-01은 내용 수정), D 동치 3행(ISS-003). JSON 반영 전이라 ISS 상태는 유지. 다음 차례는 developer 그대로 |
+| 2026-12-25 | architect | iter-02 3단계 설계 완료 (30-design.md, status: ready). ISS 21건·동기화 2~7항 전부 매핑, 신규 ADR-010~016, TASK 21개(048~068). 주요 결정: 이력 상한 25와 10턴 마무리 유도(ISS-006·008), 인식 즉시 자동 전송+1.5초 고치기 창(ISS-016, PRD 변경 없음), 연속 인식·재생 종료 보장(ISS-014), 와일드카드 비교(ISS-003). 신규 ISS-025(캐시 없는 환경의 테스트 시간 초과, 범위 편입은 orchestrator 결정). 제품 코드 변경 없음. 다음 차례 → developer, planner는 §5.5 형식으로 병행 |
 | 2026-12-24 | orchestrator | "시작" 모드: iter-02 준비. loop/iter-02/screens/ 생성, scope = 70 §4 (새 REQ 없음, ISS 21건: P0 2·P1 10·P2 9, 설계 동기화 §3.1 2~7항, 환경 대기 이월). BACKLOG 배정 반복 02 확인(21건 일치), S2 이월 상태 "승인됨"으로 표기. 다음 차례 → architect, 병행 planner(21-lessons-patch.md) |
 | 2026-12-24 | 사람 | 게이트 B: 선택지 1 승인 — S2 ISS-006·011 및 환경 대기 항목 iter-02 이월, iter-02는 [3] 설계부터 |
 | 2026-12-24 | orchestrator | 7단계 판정 완료 (70-iteration-summary.md, status: ready). 종료 조건 5개 중 2개만 충족(S2 2건·TASK 80.4%·자동 96.9%) → **미충족**. ISS 결정: 이번 1(ISS-001 해결) / 다음 20 / 보류 2(022·023) / 기각 0, 신규 ISS-024(ISS-001 코드 정리 분리). S2 ISS-006·011 → iter-02 P0 이월 권고. 40-dev-report §4 2~7항은 iter-02 [3]에서 반영. 게이트 B 추천: 이월 승인 + iter-02 [3] 설계 시작. 다음 차례 → 사람(게이트 B) |

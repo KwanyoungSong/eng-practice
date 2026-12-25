@@ -106,7 +106,7 @@ export class TutorApiClient {
   feedback(p: { lesson: Lesson; level: Level; history: HistoryItem[]; hintsUsed: number }) {
     return this.post<FeedbackResponse>(
       "/v1/feedback",
-      { lessonId: p.lesson.id, level: p.level, scenario: scenarioPayload(p.lesson), history: p.history, hintsUsed: p.hintsUsed },
+      { lessonId: p.lesson.id, level: p.level, scenario: scenarioPayload(p.lesson), targetExpressions: p.lesson.targetExpressions, history: p.history, hintsUsed: p.hintsUsed },
       this.timeouts.feedback,
     );
   }

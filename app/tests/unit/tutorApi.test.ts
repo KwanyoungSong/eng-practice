@@ -66,3 +66,13 @@ describe("TutorApiClient", () => {
     expect(JSON.parse((f.mock.calls[0] as any)[1].body).targetExpressions).toHaveLength(5);
   });
 });
+
+it("feedback 요청에 목표 표현 5개(en·ko)를 항상 보낸다 (iter-02 TASK-057)", async () => {
+  const lesson = await new BundledContentSource().getLesson("INT-TRV-01");
+  const fetchFn = jest.fn(async (_url: string, _init?: RequestInit) => ({ ok: true, status: 200, headers: { get: () => null }, json: async () => ({}) }) as unknown as Response);
+  const api = new TutorApiClient({ baseUrl: "https://p.test", appToken: "t", fetchFn, isOnline: async () => true });
+  await api.feedback({ lesson, level: "INT", history: [], hintsUsed: 0 });
+  const body = JSON.parse(String(fetchFn.mock.calls[0][1]!.body));
+  expect(body.targetExpressions).toEqual(lesson.targetExpressions);
+  expect(body.targetExpressions).toHaveLength(5);
+});

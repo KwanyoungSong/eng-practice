@@ -9,6 +9,8 @@ import { useLessonSession } from "../../src/state/lessonSession";
 import { useConversationSession } from "../../src/state/conversationSession";
 import { TutorApiError } from "../../src/services/tutorApi";
 import { BundledContentSource } from "../../src/content/source";
+import { turnLatency } from "../../src/lib/latency";
+import { ScrollView } from "react-native";
 
 beforeEach(() => { resetStores(); setWindow(390, 844); });
 
@@ -31,8 +33,7 @@ async function begin(m: any) {
 }
 async function voiceTurn(m: any, text: string) {
   await fireEvent.press(screen.getByTestId("rp-mic"));
-  await act(async () => m.stt.say(text, null));
-  await fireEvent.press(screen.getByTestId("rp-send-recognized"));
+  await act(async () => m.stt.say(text, null)); // 인식이 끝나면 자동 전송 (iter-02 ADR-011)
 }
 const S = () => useConversationSession.getState();
 
@@ -102,15 +103,12 @@ describe("S08 roleplay — TASK-038", () => {
       let resolve!: (v: any) => void;
       m.api.turn.mockReturnValueOnce(new Promise((r) => (resolve = r)));
       await begin(m);
-      await fireEvent.press(screen.getByTestId("rp-mic"));
-      await act(async () => m.stt.say("hello", null));
-      const pressing = fireEvent.press(screen.getByTestId("rp-send-recognized")); // 응답 대기 중 (아직 기다리지 않음)
-      await new Promise((r) => setTimeout(r, 50));
+      await voiceTurn(m, "hello"); // 자동 전송, 응답 대기 중
+      await act(() => new Promise((r) => setTimeout(r, 50)));
       expect(screen.queryByTestId("rp-thinking")).toBeNull();
-      await new Promise((r) => setTimeout(r, 200));
+      await act(() => new Promise((r) => setTimeout(r, 200)));
       expect(screen.getByTestId("rp-thinking")).toBeTruthy();
-      resolve(reply("hi"));
-      await pressing;
+      await act(async () => resolve(reply("hi")));
       expect(screen.queryByTestId("rp-thinking")).toBeNull();
     } finally {
       ROLEPLAY_TIMING.thinkingMs = 3000;
@@ -121,14 +119,13 @@ describe("S08 roleplay — TASK-038", () => {
 describe("S08 roleplay — TASK-039", () => {
   it("고친 문장이 전송됨 (input_mode=edited, stt_raw 보존)", async () => {
     const m = await setup();
-    m.api.turn.mockResolvedValueOnce(reply("Sure."));
+    m.api.turn.mockReturnValueOnce(new Promise(() => {})).mockResolvedValueOnce(reply("Sure."));
     await begin(m);
-    await fireEvent.press(screen.getByTestId("rp-mic"));
-    await act(async () => m.stt.say("I want change room", null));
+    await voiceTurn(m, "I want change room"); // 전송 중
     await fireEvent.press(screen.getByTestId("rp-edit"));
     await fireEvent.changeText(screen.getByTestId("rp-input"), "I want to change rooms");
     await fireEvent.press(screen.getByTestId("rp-send"));
-    expect(m.api.turn.mock.calls[0][0].userText).toBe("I want to change rooms");
+    expect(m.api.turn.mock.calls[1][0].userText).toBe("I want to change rooms");
     const got = await m.s.repos.conversations.get(useLessonSession.getState().conversationId!);
     expect(got!.utterances[1]).toMatchObject({ text: "I want to change rooms", inputMode: "edited", sttRaw: "I want change room" });
   });
@@ -159,7 +156,7 @@ describe("S08 roleplay — TASK-039", () => {
     expect(screen.getByText("• Would it be possible to switch rooms? — 방을 바꿀 수 있을까요?")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("rp-hint"));
     expect(screen.getByTestId("rp-hint-offline")).toBeTruthy();
-    expect(screen.getByText("• There's a problem with my room.")).toBeTruthy();
+    expect(screen.getByText("• There's a problem with my room. — 방에 문제가 있어요.")).toBeTruthy();
     expect(S().hintsUsed).toBe(2);
     await fireEvent.press(screen.getByTestId("rp-end"));
     const got = await m.s.repos.conversations.get(useLessonSession.getState().conversationId!);
@@ -247,5 +244,175 @@ describe("S08 roleplay — TASK-040", () => {
     await fireEvent.press(screen.getByText("텍스트로 계속"));
     expect(screen.getByTestId("rp-input")).toBeTruthy();
     expect(screen.queryByTestId("rp-mic")).toBeNull();
+  });
+});
+
+describe("S08 — TASK-054·055 턴 루프 (iter-02 §8.2)", () => {
+  const cidNow = () => useLessonSession.getState().conversationId!;
+  const texts = async (m: any) => (await m.s.repos.conversations.get(cidNow()))!.utterances.map((u: any) => u.text);
+  const wait = (ms: number) => act(() => new Promise((r) => setTimeout(r, ms)));
+  const deferred = () => { let resolve!: (v: any) => void; const p = new Promise((r) => (resolve = r)); return { p, resolve }; };
+
+  it("역할극 TTS 속도 = 레슨 속도 (시작 대사·응답 모두), 화면을 연 뒤 바꿔도 반영", async () => {
+    const m = await setup();
+    useLessonSession.getState().setRate(0.75);
+    m.api.turn.mockResolvedValueOnce(reply("R1"));
+    await begin(m);
+    await voiceTurn(m, "hello");
+    expect(m.tts.spoken.map((x: any) => [x.text, x.rate])).toEqual([[expect.stringContaining("front desk"), 0.75], ["R1", 0.75]]);
+  });
+  it("인식 → 탭 없이 요청 1회, 말한 뒤 무음 3초 옵션, 듣는 중 버튼은 '다 말했어요'", async () => {
+    const m = await setup();
+    m.api.turn.mockResolvedValueOnce(reply("R1"));
+    await begin(m);
+    await fireEvent.press(screen.getByTestId("rp-mic"));
+    expect(m.stt.options).toMatchObject({ endSilenceMs: 3000 });
+    expect(screen.getByText("다 말했어요")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("rp-mic"));
+    expect(m.stt.listening).toBe(false); // stop 호출
+    await act(async () => m.stt.say("hello", null));
+    expect(m.api.turn).toHaveBeenCalledTimes(1);
+  });
+  it("응답이 먼저 와도 고치기 창이 지나기 전에는 재생·저장하지 않음", async () => {
+    const m = await setup();
+    ROLEPLAY_TIMING.editHoldMs = 300;
+    m.api.turn.mockResolvedValueOnce(reply("R1"));
+    await begin(m);
+    await voiceTurn(m, "hello");
+    expect(m.api.turn).toHaveBeenCalledTimes(1); // 요청은 즉시
+    await wait(100);
+    expect(m.tts.spoken).toHaveLength(1);
+    expect(screen.getByTestId("rp-edit")).toBeTruthy();
+    expect(await texts(m)).toHaveLength(1);
+    await wait(300);
+    expect(m.tts.spoken[1].text).toBe("R1");
+    expect(screen.queryByTestId("rp-edit")).toBeNull();
+    expect((await texts(m)).slice(1)).toEqual(["hello", "R1"]);
+  });
+  it("고치기: 첫 응답 무시, turnIndex 그대로, DB에는 고친 문장만", async () => {
+    const m = await setup();
+    const first = deferred();
+    m.api.turn.mockReturnValueOnce(first.p).mockResolvedValueOnce(reply("R2"));
+    await begin(m);
+    await voiceTurn(m, "I want change room");
+    await fireEvent.press(screen.getByTestId("rp-edit"));
+    expect(S()).toMatchObject({ status: "idle", turns: 0 });
+    expect(screen.getByTestId("rp-input").props.value).toBe("I want change room");
+    await act(async () => first.resolve(reply("STALE", { sayThis: "x" })));
+    expect(S().lines).toHaveLength(1);
+    expect(m.tts.spoken).toHaveLength(1);
+    await fireEvent.changeText(screen.getByTestId("rp-input"), "I want to change rooms");
+    await fireEvent.press(screen.getByTestId("rp-send"));
+    expect(m.api.turn.mock.calls.map((c: any) => c[0].turnIndex)).toEqual([1, 1]);
+    expect(m.api.turn.mock.calls[1][0].history).toHaveLength(1);
+    expect((await texts(m)).slice(1)).toEqual(["I want to change rooms", "R2"]);
+  });
+  it("고치기 취소 → 줄·턴 수 복구, 다시 말할 수 있음", async () => {
+    const m = await setup();
+    m.api.turn.mockReturnValueOnce(new Promise(() => {}));
+    await begin(m);
+    await voiceTurn(m, "wrong words");
+    await fireEvent.press(screen.getByTestId("rp-edit"));
+    await fireEvent.press(screen.getByTestId("rp-edit-cancel"));
+    expect(S()).toMatchObject({ status: "idle", turns: 0, pending: null });
+    expect(S().lines).toHaveLength(1);
+    expect(screen.queryByTestId("rp-input")).toBeNull();
+    await fireEvent.press(screen.getByTestId("rp-mic"));
+    expect(S().status).toBe("listening");
+  });
+  it("전송 중 끝내기 → 사용자 발화 저장, 늦은 응답은 버림", async () => {
+    const m = await setup();
+    const first = deferred();
+    m.api.turn.mockReturnValueOnce(first.p);
+    await begin(m);
+    await voiceTurn(m, "I have to go");
+    await fireEvent.press(screen.getByTestId("rp-end"));
+    await act(async () => first.resolve(reply("LATE")));
+    expect((await texts(m)).slice(1)).toEqual(["I have to go"]);
+    expect((await m.s.repos.conversations.get(cidNow()))!.conversation).toMatchObject({ endReason: "user_end", turnCount: 1 });
+    expect(m.tts.spoken).toHaveLength(1);
+    expect(m.nav.push).toHaveBeenCalledTimes(1);
+  });
+  it("오류면 고치기 창을 기다리지 않고 바로 오류, 고치기 숨김, 재시도해도 발화 1번만 저장", async () => {
+    const m = await setup();
+    ROLEPLAY_TIMING.editHoldMs = 60_000;
+    m.api.turn.mockRejectedValueOnce(new TutorApiError("UPSTREAM_ERROR")).mockResolvedValueOnce(reply("R1"));
+    await begin(m);
+    await voiceTurn(m, "hello");
+    expect(screen.getByTestId("rp-error-UPSTREAM_ERROR")).toBeTruthy();
+    expect(screen.queryByTestId("rp-edit")).toBeNull();
+    await fireEvent.press(screen.getByTestId("rp-retry"));
+    expect((await texts(m)).slice(1)).toEqual(["hello", "R1"]);
+  });
+  it("듣는 중 화면을 나가면 cancel, 아무것도 전송·재생하지 않음", async () => {
+    const m = await setup();
+    await begin(m);
+    await fireEvent.press(screen.getByTestId("rp-mic"));
+    await screen.unmount();
+    expect(m.stt.cancelled).toBe(1);
+    expect(m.api.turn).not.toHaveBeenCalled();
+  });
+  it("지연 계측: 음성 턴만 1건, 텍스트·고친 발화는 재지 않음", async () => {
+    const m = await setup();
+    const n0 = turnLatency.samples.length;
+    m.api.turn.mockResolvedValue(reply("ok"));
+    await begin(m);
+    await voiceTurn(m, "voice turn");
+    await act(async () => m.tts.finish());
+    expect(turnLatency.samples.length).toBe(n0 + 1);
+    await fireEvent.press(screen.getByTestId("rp-toggle-input"));
+    await fireEvent.changeText(screen.getByTestId("rp-input"), "typed");
+    await fireEvent.press(screen.getByTestId("rp-send"));
+    expect(m.api.turn).toHaveBeenCalledTimes(2);
+    expect(turnLatency.samples.length).toBe(n0 + 1);
+  });
+});
+
+describe("S08 — TASK-056 레이아웃 (ISS-011)", () => {
+  const inside = (outer: string, id: string) => {
+    let n: any = screen.getByTestId(id).parent;
+    while (n && n.props?.testID !== outer) n = n.parent;
+    return !!n;
+  };
+  it.each([["폰", 390, 844], ["태블릿", 1180, 820]] as const)("%s: 컨트롤은 자막 스크롤 바깥, 모든 스크롤이 탭 한 번에 반응", async (_n, w, h) => {
+    setWindow(w, h);
+    const m = await setup({ input: "text" });
+    await begin(m);
+    for (const id of ["rp-send", "rp-input"]) {
+      expect(inside("rp-controls", id)).toBe(true);
+      expect(inside("rp-transcript", id)).toBe(false);
+      expect(inside("keyboard-safe", id)).toBe(true);
+    }
+    expect(inside("rp-transcript", "rp-line-0")).toBe(true);
+    const scrolls = screen.container.queryAll((n: any) => n.type === "RCTScrollView");
+    expect(scrolls.length).toBeGreaterThanOrEqual(3);
+    for (const x of scrolls) expect(x.props.keyboardShouldPersistTaps).toBe("handled");
+  });
+  it("줄이 늘면 scrollToEnd, '자막 보기'는 스크롤하지 않음", async () => {
+    const spy = jest.spyOn((ScrollView as any).prototype ?? {}, "scrollToEnd").mockImplementation(() => {});
+    const m = await setup();
+    m.api.turn.mockResolvedValue(reply("ok"));
+    await begin(m);
+    spy.mockClear();
+    await voiceTurn(m, "hello");
+    expect(spy).toHaveBeenCalledWith({ animated: true });
+    await act(async () => m.tts.finish());
+    await fireEvent.press(screen.getByTestId("rp-subs"));
+    spy.mockClear();
+    await fireEvent.press(screen.getByTestId("rp-reveal-0"));
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+  it("폰: 입력창 포커스·첫 발화에 목표가 접히고, 다시 펼 수 있음", async () => {
+    const m = await setup({ input: "text" });
+    m.api.turn.mockResolvedValue(reply("ok"));
+    await begin(m);
+    await fireEvent(screen.getByTestId("rp-input"), "focus");
+    expect(screen.queryByTestId("rp-goal")).toBeNull();
+    await fireEvent.press(screen.getByTestId("rp-goal-toggle"));
+    expect(screen.getByTestId("rp-goal")).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId("rp-input"), "Hi");
+    await fireEvent.press(screen.getByTestId("rp-send"));
+    expect(screen.queryByTestId("rp-goal")).toBeNull();
   });
 });

@@ -28,6 +28,10 @@ export function basicTokens(text: string): string[] {
     .filter(Boolean);
 }
 
+/** needle 이 hay 안에 연속으로 나오는지 */
+export const containsTokens = (hay: string[], needle: string[]): boolean =>
+  needle.length > 0 && hay.some((_, i) => needle.every((w, k) => hay[i + k] === w));
+
 export function expandContractions(tokens: string[]): string[] {
   return tokens.flatMap((t) => (CONTRACTIONS[t] ? CONTRACTIONS[t].split(" ") : [t]));
 }

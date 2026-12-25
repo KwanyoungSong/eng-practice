@@ -30,6 +30,14 @@ describe("validateContent", () => {
     ["level과 id 접두 불일치", (l) => (l.level = "BEG"), /id 접두/],
     ["situation과 id 불일치", (l) => (l.situation = "BIZ"), /id 상황/],
     ["알 수 없는 필드", (l) => (l.extra = 1), /extra|Unrecognized/i],
+    // iter-02 §5.3 추가 규칙 1~5
+    ["목표 표현 뜻 없음", (l) => delete l.targetExpressions[0].ko, /targetExpressions/],
+    ["목표 표현 뜻에 한글 없음", (l) => (l.targetExpressions[0].ko = "hello"), /한국어 뜻/],
+    ["wildcards가 문장에 없음", (l) => (l.shadowing[1].wildcards = ["Jihoon"]), /wildcards "Jihoon"/],
+    ["aliases 키가 문장에 없음", (l) => (l.shadowing[1].aliases = { iced: ["ice"] }), /aliases "iced"/],
+    ["wildcards와 aliases에 같은 단어", (l) => (l.shadowing[0].wildcards = ["512"]), /함께/],
+    ["모범 대화가 질문으로 끝남", (l) => (l.modelDialogue.at(-1).en = "Which gate is it?"), /마지막 줄/],
+    ["aiRules에 마무리 유도 시점", (l) => l.scenario.aiRules.push("10턴이 되도록 C4가 없으면 마무리를 유도"), /마무리 유도/],
     ["잘못된 id 형식", (l) => (l.id = "INT-TRV-1"), /id/],
   ];
   it.each(cases)("실패: %s", (_n, mut, re) => {

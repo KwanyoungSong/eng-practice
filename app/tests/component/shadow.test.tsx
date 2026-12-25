@@ -87,3 +87,44 @@ describe("S07 shadow", () => {
     expect(screen.getByTestId("shadow-item-7")).toBeTruthy();
   });
 });
+
+describe("S07 — iter-02 TASK-066", () => {
+  it("녹음 중 다음 문장 → 이전 결과가 새 카드에 안 나오고 저장도 안 됨", async () => {
+    const m = await setup();
+    await fireEvent.press(screen.getByTestId("shadow-record"));
+    await fireEvent.press(screen.getByTestId("shadow-next"));
+    expect(m.stt.cancelled).toBe(1);
+    await act(async () => m.stt.say("hi I'm in room 512"));
+    expect(screen.queryByTestId("shadow-result")).toBeNull();
+    expect(screen.getByTestId("shadow-record")).toBeTruthy();
+    expect(await m.s.repos.progress.shadowAttempts("INT-TRV-01")).toEqual({});
+    expect(useLessonSession.getState().shadowResults).toEqual({});
+  });
+  it("녹음 중 다음 단계로 가도 버림", async () => {
+    const m = await setup();
+    await fireEvent.press(screen.getByTestId("shadow-record"));
+    await fireEvent.press(screen.getByTestId("shadow-finish"));
+    expect(m.stt.cancelled).toBe(1);
+    expect(m.nav.push).toHaveBeenCalledWith("/lesson/INT-TRV-01/roleplay");
+  });
+  it("koreanHelp 끔에서도 문장 뜻 표시", async () => {
+    const m = await makeServices();
+    await m.s.repos.settings.setLevel("ADV");
+    useLessonSession.getState().start("INT-TRV-01", 1);
+    await renderWith(<ShadowScreen lessonId="INT-TRV-01" />, m.s);
+    expect((await screen.findByTestId("shadow-ko")).props.children).toBe("안녕하세요, 512호인데요, 방에 문제가 있어요.");
+  });
+  it("와일드카드: 다른 이름으로 말해도 100%", async () => {
+    const m = await makeServices();
+    await m.s.repos.settings.setLevel("BEG");
+    useLessonSession.getState().start("BEG-BIZ-01", 1);
+    await renderWith(<ShadowScreen lessonId="BEG-BIZ-01" />, m.s);
+    await screen.findByTestId("shadow-record");
+    await act(async () => {});
+    for (let i = 0; i < 2; i++) await fireEvent.press(screen.getByTestId("shadow-next"));
+    const en = screen.getByTestId("shadow-en").props.children as string;
+    expect(en).toContain("Jihoon");
+    await sayNow(m, en.replace("Jihoon", "Min Su"));
+    expect(screen.getByText("통과 · 일치율 100%")).toBeTruthy();
+  });
+});

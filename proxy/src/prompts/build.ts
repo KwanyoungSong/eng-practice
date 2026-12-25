@@ -1,6 +1,7 @@
 // PromptBuilder: (kind, level, scenario, flags) → { systemInstruction, contents, responseSchema }
 import principles from "./principles.json";
 import { turnSystem, LevelRules } from "./turn.system";
+import { turnPhase } from "./phase";
 import { hintSystem } from "./hint.system";
 import { feedbackSystem } from "./feedback.system";
 import { FEEDBACK_SCHEMA, HINT_SCHEMA, TURN_SCHEMA } from "./schemas";
@@ -12,7 +13,10 @@ export interface BuiltPrompt { systemInstruction: string; contents: ChatContent[
 
 const levelRules = (level: Level): LevelRules => principles.levels[level] as LevelRules;
 
-/** [가정] Gemini contents 는 user 로 시작하도록 장면 시작 표시를 앞에 둔다 (openingLine 은 첫 model 메시지) */
+/**
+ * contents 계약 (iter-02 30-design §7.1): Gemini contents 는 user 로 시작해야 하므로, 이력의 첫 줄이 AI(시작 대사)면
+ * 맨 앞에 합성 user 메시지를 넣는다. 프록시 안에서만 존재한다 — 앱 요청·응답·저장에 나오지 않고 MAX_HISTORY 에도 세지 않는다.
+ */
 export const SCENE_START = "(The scene starts. Begin in character.)";
 
 export function historyToContents(history: History, userText?: string): ChatContent[] {
@@ -27,7 +31,8 @@ export function buildTurn(p: { level: Level; scenario: Scenario; history: Histor
     scenario: p.scenario,
     level: levelRules(p.level),
     common: principles.common,
-    lastTurn: p.turnIndex >= p.scenario.maxTurns,
+    phase: turnPhase(p.turnIndex, p.scenario.maxTurns),
+    turnIndex: p.turnIndex,
     maxTurns: p.scenario.maxTurns,
   });
   if (p.englishOnlyRetry) sys += "\nIMPORTANT: Your previous reply contained Korean. The reply must be written in English only.";
@@ -43,13 +48,14 @@ export function buildHint(p: { level: Level; scenario: Scenario; history: Histor
   };
 }
 
-export function buildFeedback(p: { level: Level; scenario: Scenario; history: History; hintsUsed: number }): BuiltPrompt {
+export function buildFeedback(p: { level: Level; scenario: Scenario; history: History; hintsUsed: number; targetExpressions?: { en: string; ko?: string }[] }): BuiltPrompt {
   const userLines = p.history.filter((h) => h.speaker === "user").map((h, i) => `U${i + 1}: ${h.text}`);
   const transcript = p.history.map((h) => `${h.speaker === "ai" ? p.scenario.aiRole.name : "User"}: ${h.text}`).join("\n");
   const fb = principles.feedback;
   return {
     systemInstruction: feedbackSystem({
       scenario: p.scenario, cefr: levelRules(p.level).cefr, levelStyle: fb.levelStyle[p.level], priorities: fb.priorities, rules: fb.rules,
+      targetExpressions: p.targetExpressions?.map((t) => t.en),
     }),
     contents: [
       {

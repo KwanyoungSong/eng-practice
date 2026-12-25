@@ -1,13 +1,15 @@
 // S07 따라 하기 (REQ-006, 007, 018)
 import React, { useEffect, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { ko } from "../i18n/ko";
 import { useServices } from "../services/context";
 import { useSettingsStore } from "../state/settingsStore";
 import { useLessonSession } from "../state/lessonSession";
 import { compareSentence, CompareResult, splitSentence } from "../lib/compare/align";
+import { compareHintsFor } from "../lib/compare/hints";
+import type { ListenHandle } from "../services/speech";
 import { routeForStep } from "../lib/lessonFlow";
-import { Button, H1, P, Screen, theme, TwoPane, useLayout, VerdictBadge, VERDICT_COLOR } from "../components/ui";
+import { Button, H1, ListItem, P, Screen, theme, TwoPane, useLayout, VerdictBadge, VERDICT_COLOR } from "../components/ui";
 import { SpeedToggle } from "../components/SpeedToggle";
 import { WordDiff } from "../components/WordDiff";
 import { MicPermissionModal } from "../components/MicPermissionModal";
@@ -26,12 +28,13 @@ export function ShadowScreen({ lessonId }: { lessonId: string }) {
   const [result, setResult] = useState<CompareResult | null>(null);
   const [lastUri, setLastUri] = useState<string | null>(null);
   const [secs, setSecs] = useState(0);
-  const handle = useRef<{ stop(): void } | null>(null);
+  const handle = useRef<ListenHandle | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
-  useEffect(() => () => { handle.current?.stop(); clearInterval(timer.current); s.tts.stop(); }, [s]);
+  useEffect(() => () => { handle.current?.cancel(); clearInterval(timer.current); s.tts.stop(); }, [s]);
   if (!lesson) return <Screen><P>{ko.common.loading}</P></Screen>;
 
   const item = lesson.shadowing[idx];
+  const hints = compareHintsFor(lesson, item.en);
   const speak = (text = item.en) => s.tts.speak(text, { rate: sess.rate, voiceId: settings.ttsVoiceId, onDone: () => {} });
   const record = () => {
     if (!mic.micOk) {
@@ -51,7 +54,7 @@ export function ShadowScreen({ lessonId }: { lessonId: string }) {
             setLastUri(uri);
           }
           if (!text) return setPhase("empty");
-          const r = compareSentence(item.en, text, item.aliases);
+          const r = compareSentence(item.en, text, hints.aliases, hints.wildcards);
           setResult(r);
           setPhase("result");
           sess.setShadowResult(idx, { score: r.score, verdict: r.verdict, recognized: text });
@@ -69,13 +72,21 @@ export function ShadowScreen({ lessonId }: { lessonId: string }) {
     );
   };
   const stopRec = () => handle.current?.stop();
+  /** 녹음 중 이동: 그때까지의 녹음은 버린다 (결과 표시·저장 없음) */
+  const discard = () => {
+    handle.current?.cancel();
+    clearInterval(timer.current);
+  };
   const go = (i: number) => {
+    discard();
     setIdx(i);
     setPhase("ready");
     setResult(null);
     setLastUri(null);
   };
   const finish = () => {
+    discard();
+    setPhase((p) => (p === "recording" ? "ready" : p));
     sess.setStep("roleplay");
     s.nav.push(routeForStep(lessonId, "roleplay"));
   };
@@ -86,7 +97,7 @@ export function ShadowScreen({ lessonId }: { lessonId: string }) {
     <Screen>
       <H1>{ko.shadow.title(idx + 1, lesson.shadowing.length)}</H1>
       <Text testID="shadow-en" style={{ fontSize: 20, fontWeight: "600" }}>{item.en}</Text>
-      {settings.koreanHelp && <P style={{ color: theme.sub }}>{item.ko}</P>}
+      <P testID="shadow-ko" style={{ color: theme.sub }}>{item.ko}</P>
       <P testID="shadow-tip">💡 {item.tipKo}</P>
       <SpeedToggle />
       <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
@@ -126,10 +137,10 @@ export function ShadowScreen({ lessonId }: { lessonId: string }) {
       {lesson.shadowing.map((it, i) => {
         const r = sess.shadowResults[i];
         return (
-          <Pressable key={i} testID={`shadow-item-${i}`} accessibilityRole="button" onPress={() => go(i)} style={{ padding: 10, borderRadius: 8, borderWidth: i === idx ? 2 : 1, borderColor: i === idx ? theme.primary : theme.border }}>
+          <ListItem key={i} testID={`shadow-item-${i}`} selected={i === idx} onPress={() => go(i)}>
             <Text numberOfLines={1}>{`${i + 1}. ${it.en}`}</Text>
             {r && <Text style={{ color: VERDICT_COLOR[r.verdict] }}>{`${ko.verdict[r.verdict]} · ${ko.shadow.best(r.bestScore)}`}</Text>}
-          </Pressable>
+          </ListItem>
         );
       })}
     </Screen>

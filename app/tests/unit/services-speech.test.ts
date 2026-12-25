@@ -2,7 +2,7 @@
 import * as SpeechMock from "../mocks/expo-speech";
 import * as SrMock from "../mocks/expo-speech-recognition";
 import * as FsMock from "../mocks/expo-file-system";
-import { DeviceStt, DeviceTts, mapSttError, MAX_LISTEN_MS, playQueue, SILENCE_MS } from "../../src/services/speech";
+import { DeviceStt, DeviceTts, mapSttError, MAX_LISTEN_MS, playQueue, SILENCE_MS, ttsTimeoutMs, VOICE_END_SILENCE_MS } from "../../src/services/speech";
 import { clearRecordings, recordingsDir } from "../../src/services/recordings";
 
 beforeEach(() => {
@@ -128,5 +128,125 @@ describe("recordings", () => {
     expect(clearRecordings()).toBe(2);
     expect(recordingsDir().list()).toHaveLength(0);
     expect(clearRecordings()).toBe(0);
+  });
+});
+
+describe("DeviceTts 종료 보장 (TASK-052, ADR-012)", () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+  const opts = () => SpeechMock.__calls[SpeechMock.__calls.length - 1].options;
+  const start = (tts = new DeviceTts(), over: object = {}) => {
+    const onDone = jest.fn();
+    const onStart = jest.fn();
+    tts.speak("one two three", { rate: 0.75, onStart, onDone, ...over });
+    return { tts, onDone, onStart };
+  };
+  it.each(["onDone", "onStopped", "onError"])("%s → onDone 1회, 다른 경로가 겹쳐도 1회", (path) => {
+    const { onDone, onStart } = start();
+    expect(onStart).toHaveBeenCalledTimes(1);
+    opts()[path]();
+    for (const other of ["onDone", "onStopped", "onError"]) opts()[other]();
+    jest.advanceTimersByTime(60_000);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+  it("아무 신호가 없으면 타임아웃: Speech.stop + onDone 1회", () => {
+    const { onDone } = start();
+    expect(ttsTimeoutMs("one two three", 0.75)).toBe(4000 + (3 * 600) / 0.75);
+    jest.advanceTimersByTime(ttsTimeoutMs("one two three", 0.75) - 1);
+    expect(onDone).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
+    expect(SpeechMock.stop).toHaveBeenCalledTimes(1);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+  it("stop() 뒤에는 onDone 0회 (늦은 콜백·타임아웃 포함)", () => {
+    const { tts, onDone } = start();
+    const o = opts();
+    tts.stop();
+    o.onDone();
+    o.onError();
+    jest.advanceTimersByTime(60_000);
+    expect(onDone).not.toHaveBeenCalled();
+  });
+  it("재생 중 새 speak → 먼저 Speech.stop, 끝난 뒤 새 speak → stop 없음", () => {
+    const { tts, onDone } = start();
+    const second = start(tts);
+    expect(SpeechMock.stop).toHaveBeenCalledTimes(1);
+    expect(onDone).not.toHaveBeenCalled();
+    opts().onDone();
+    expect(second.onDone).toHaveBeenCalledTimes(1);
+    start(tts);
+    expect(SpeechMock.stop).toHaveBeenCalledTimes(1);
+  });
+  it("기기에 없는 음성 ID는 빼고 재생, 목록을 못 읽었으면 그대로", async () => {
+    const tts = new DeviceTts();
+    start(tts, { voiceId: "gone" });
+    expect(opts().voice).toBe("gone");
+    await tts.listVoices();
+    start(tts, { voiceId: "gone" });
+    expect(opts()).not.toHaveProperty("voice");
+    start(tts, { voiceId: "en-gb-1" });
+    expect(opts().voice).toBe("en-gb-1");
+  });
+});
+
+describe("DeviceStt 연속 인식 (TASK-053, ADR-012)", () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+  const res = (transcript: string, isFinal = false) => SrMock.__emit("result", { isFinal, results: [{ transcript }] });
+  const listen = (o?: object) => {
+    const h = { onFinal: jest.fn(), onInterim: jest.fn(), onError: jest.fn() };
+    return { ...h, handle: new DeviceStt().listen(h, o) };
+  };
+  it("시작 옵션: continuous, iosCategory(mode default)", () => {
+    listen();
+    expect(SrMock.__state.lastOptions).toMatchObject({
+      continuous: true, iosCategory: { category: "playAndRecord", categoryOptions: ["defaultToSpeaker", "allowBluetooth"], mode: "default" },
+    });
+  });
+  it("final 2개 + 중간 1개 → 한 문장, 같은 final 반복 무시", () => {
+    const { handle, onFinal, onInterim } = listen();
+    res("I want");
+    res("I want to change", true);
+    res("I want to change", true);
+    res("rooms ", true);
+    res(" please");
+    expect(onInterim).toHaveBeenLastCalledWith("I want to change rooms please");
+    handle.stop();
+    expect(onFinal).toHaveBeenCalledTimes(1);
+    expect(onFinal).toHaveBeenCalledWith("I want to change rooms please", null);
+  });
+  it("결과 전 5초, 결과 뒤 endSilenceMs에 종료", () => {
+    const a = listen({ endSilenceMs: VOICE_END_SILENCE_MS });
+    jest.advanceTimersByTime(SILENCE_MS - 1);
+    expect(a.onFinal).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
+    expect(a.onFinal).toHaveBeenCalledWith("", null);
+    const b = listen({ endSilenceMs: VOICE_END_SILENCE_MS });
+    res("hello");
+    jest.advanceTimersByTime(VOICE_END_SILENCE_MS - 1);
+    expect(b.onFinal).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
+    expect(b.onFinal).toHaveBeenCalledWith("hello", null);
+  });
+  it("cancel() 뒤에는 onFinal·onError 0회, 타이머도 멈춤", () => {
+    const { handle, onFinal, onError } = listen();
+    res("half a sen");
+    handle.cancel();
+    expect(SrMock.ExpoSpeechRecognitionModule.abort).toHaveBeenCalled();
+    SrMock.__emit("error", { error: "network" });
+    SrMock.__emit("end");
+    jest.advanceTimersByTime(MAX_LISTEN_MS);
+    expect(onFinal).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+    expect(SrMock.ExpoSpeechRecognitionModule.stop).not.toHaveBeenCalled();
+  });
+  it("끝난 뒤의 stop()·cancel()은 다음 인식을 건드리지 않음", () => {
+    const a = listen();
+    a.handle.stop();
+    const b = listen();
+    a.handle.stop();
+    a.handle.cancel();
+    expect(SrMock.__state.running).toBe(true);
+    expect(b.onFinal).not.toHaveBeenCalled();
   });
 });

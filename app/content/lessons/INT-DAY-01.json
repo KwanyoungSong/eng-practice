@@ -10,19 +10,24 @@
   "sceneKo": "옷가게에서 산 셔츠가 맞지 않아 영수증을 보여 주고 교환을 요청한다. 원하는 사이즈가 없어 환불로 바꾼다",
   "targetExpressions": [
     {
-      "en": "I'd like to return this."
+      "en": "I'd like to return this.",
+      "ko": "이거 반품하고 싶어요."
     },
     {
-      "en": "It doesn't fit."
+      "en": "It doesn't fit.",
+      "ko": "사이즈가 안 맞아요."
     },
     {
-      "en": "Can I exchange it for a different size?"
+      "en": "Can I exchange it for a different size?",
+      "ko": "다른 사이즈로 교환할 수 있을까요?"
     },
     {
-      "en": "I have the receipt right here."
+      "en": "I have the receipt right here.",
+      "ko": "영수증 여기 있어요."
     },
     {
-      "en": "Could I just get a refund instead?"
+      "en": "Could I just get a refund instead?",
+      "ko": "대신 그냥 환불받을 수 있을까요?"
     }
   ],
   "modelDialogue": [
@@ -33,7 +38,7 @@
       "ko": "안녕하세요! 오늘 무엇을 도와드릴까요?"
     },
     {
-      "speaker": "Customer",
+      "speaker": "You",
       "role": "user",
       "en": "Hi. I'd like to return this. I bought it last week, but it doesn't fit.",
       "ko": "안녕하세요. 이거 반품하고 싶어요. 지난주에 샀는데 안 맞아서요."
@@ -45,7 +50,7 @@
       "ko": "아, 저런. 영수증 있으세요?"
     },
     {
-      "speaker": "Customer",
+      "speaker": "You",
       "role": "user",
       "en": "Yes, I have the receipt right here. Can I exchange it for a different size?",
       "ko": "네, 영수증 여기 있어요. 다른 사이즈로 교환할 수 있을까요?"
@@ -57,7 +62,7 @@
       "ko": "확인해 볼게요… 죄송하지만 지금 이 색은 라지가 없어요. 주문해 드릴 수는 있는데 일주일쯤 걸려요."
     },
     {
-      "speaker": "Customer",
+      "speaker": "You",
       "role": "user",
       "en": "Hmm, I'd rather not wait. Could I just get a refund instead?",
       "ko": "음, 기다리고 싶지는 않아요. 그냥 환불받을 수 있을까요?"
@@ -69,7 +74,7 @@
       "ko": "네, 그럼요. 카드로 환불해 드릴게요."
     },
     {
-      "speaker": "Customer",
+      "speaker": "You",
       "role": "user",
       "en": "Great. Thanks for your help.",
       "ko": "좋아요. 도와주셔서 감사해요."
@@ -181,8 +186,7 @@
       "사용자가 영수증을 먼저 말하지 않으면 AI가 묻는다.",
       "교환 요청에는 재고 없음 + 대안 ① 을 먼저 말하고, 사용자가 망설이면 대안 ② 를 말한다. AI가 먼저 환불을 제안하지 않는다(원칙 3).",
       "사용자가 대안을 수락하면 그대로 처리하고 마무리한다.",
-      "오류는 턴당 1개만 recast(\"So it doesn't fit? Let's see what we can do.\")",
-      "10턴이 되도록 C4가 없으면 AI가 \"So, how would you like to handle this?\"로 마무리를 유도"
+      "오류는 턴당 1개만 recast(\"So it doesn't fit? Let's see what we can do.\")"
     ]
   }
 }

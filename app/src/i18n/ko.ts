@@ -3,6 +3,12 @@ import type { Level, Situation } from "../content/schema";
 
 export const ko = {
   appName: "영어회화 튜터",
+  /** 화면 헤더 제목 (iter-02 §4.4) */
+  titles: {
+    home: "영어회화 튜터", onboarding: "시작하기 전에", diagnosis: "레벨 진단", level: "레벨 선택",
+    review: "복습", reviewCards: "복습 카드", progress: "학습 기록", conversation: "대화 기록", settings: "설정",
+    lessonStart: "오늘의 루틴", listen: "모범 대화 듣기", shadow: "따라 하기", roleplay: "AI 역할극", feedback: "대화 피드백", done: "마무리",
+  },
   common: { start: "시작", next: "다음", back: "뒤로", close: "닫기", confirm: "확인", cancel: "취소", retry: "다시 시도", delete: "삭제", home: "홈으로", loading: "불러오는 중…" },
   levels: {
     BEG: { name: "초급", cefr: "A1–A2", desc: "짧은 문장으로 주문·인사·간단한 요청을 해요" },
@@ -19,7 +25,7 @@ export const ko = {
     noticeRecording: "녹음은 '내 목소리 듣기'를 위해 기기에만 잠시 보관되고, 레슨을 나가면 지워져요.",
     noticeTextOnly: "AI에는 녹음이 아니라 인식된 텍스트만 보내요.",
     noticeFreeAi: "무료 AI 서비스는 보낸 텍스트를 서비스 개선에 쓸 수 있어요.",
-    noticeRemoteStt: "기기에서 음성 인식을 할 수 없으면 Apple·Google 음성 서버가 소리를 처리할 수 있어요.",
+    noticeRemoteStt: "기기에서 음성 인식을 할 수 없으면 Apple 음성 서버가 소리를 처리할 수 있어요.",
     confirm: "확인했어요",
     afterTitle: "레벨을 정해 볼까요?",
     toDiagnosis: "레벨 진단 (6문항)",
@@ -100,6 +106,7 @@ export const ko = {
     thinking: "생각 중…",
     speak: "말하기",
     listening: "듣는 중…",
+    speakDone: "다 말했어요",
     keyboard: "키보드로 입력",
     voice: "음성으로 입력",
     send: "보내기",
@@ -140,9 +147,11 @@ export const ko = {
     corrected: "고친 문장",
     natural: "더 자연스러운 표현",
     explain: "설명",
+    meaning: "뜻",
     explainKo: "한국어로 설명",
     sayAgain: "다시 말해 보기",
     sayAgainPrompt: "한국어 뜻을 보고 고친 문장을 말해 보세요",
+    sayAgainEmpty: "다시 말해 주세요",
     noCorrections: "교정할 표현이 없어요",
     alternative: "더 나은 표현",
     success: "성공",
@@ -161,6 +170,7 @@ export const ko = {
     none: "오늘 복습할 카드가 없어요",
     listen: "들어 보기",
     speak: "영어로 말하기",
+    sayAgain: "다시 말해 주세요",
     answer: "정답",
     nextDate: (d: string) => `다음 복습일: ${d}`,
     next: "다음 카드",
@@ -175,6 +185,7 @@ export const ko = {
     title: "학습 기록",
     streak: (n: number) => `연속 학습 ${n}일`,
     total: (m: number) => `누적 ${m}분`,
+    cards: (n: number) => `복습 카드 보기 (${n}장)`,
     recent: "최근 대화",
     none: "아직 대화 기록이 없어요",
     cell: (done: number, total: number) => `${done}/${total}`,

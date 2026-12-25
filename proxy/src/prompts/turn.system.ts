@@ -1,5 +1,6 @@
 // 대화 턴 system 템플릿 (30-design §7 구성 순서 ①~⑦). 로직 없이 문자열만 조립한다.
 import type { Scenario } from "../validate";
+import type { TurnPhase } from "./phase";
 
 export interface LevelRules {
   cefr: string; vocab: string; maxSentences: number | null; maxWordsPerSentence: number | null; maxWordsPerTurn: number | null;
@@ -32,7 +33,30 @@ export function goalBlock(s: Scenario): string {
   ].join("\n");
 }
 
-export function turnSystem(p: { scenario: Scenario; level: LevelRules; common: string[]; lastTurn: boolean; maxTurns: number }): string {
+/** ⑦ 턴 단계 절 (iter-02 30-design §7.2 문구 그대로) */
+export function phaseBlock(phase: TurnPhase, n: number, max: number, closingPrompt: string): string {
+  switch (phase) {
+    case "open":
+      return [`# 7. Turn status`, `This is turn ${n} of ${max}. Keep the scene going unless all success criteria are already met.`].join("\n");
+    case "closing":
+      return [
+        `# 7. Wrap-up turn`,
+        `This is turn ${n} of ${max}. The scene must end by turn ${max}.`,
+        `If the user has not finished the goal and closed the conversation yet, lead them to wrap up now with this line or a natural variation of it: "${closingPrompt}"`,
+        `If you already said that line, do not repeat it; respond naturally and help the user close the conversation.`,
+        `Do not say goodbye first unless the user has already done so.`,
+      ].join("\n");
+    case "final":
+      return [
+        `# 7. Final turn`,
+        `This is turn ${max} of ${max}, the last turn. React briefly to what the user said, then end with a short goodbye that fits the scene.`,
+        `Do not ask a question and do not make a new offer. This overrides every rule above about ending with a question.`,
+        `Set "shouldEnd" to true.`,
+      ].join("\n");
+  }
+}
+
+export function turnSystem(p: { scenario: Scenario; level: LevelRules; common: string[]; phase: TurnPhase; turnIndex: number; maxTurns: number }): string {
   const { scenario: s, level: l } = p;
   return [
     roleBlock(s),
@@ -50,8 +74,6 @@ export function turnSystem(p: { scenario: Scenario; level: LevelRules; common: s
     ...p.common,
     `# 6. Output format`,
     `Return JSON only: {"reply": string (your next line, English only), "shouldEnd": boolean (true only when all success criteria are met and you said goodbye, or this is the final turn), "clarification": boolean (true if you asked the user to repeat or clarify), "sayThis": string or null}.`,
-    p.lastTurn
-      ? `# 7. Final turn\nThis is turn ${p.maxTurns}, the last turn. Wrap up the conversation in this reply using this line or a natural variation of it: "${s.closingPrompt}", and set "shouldEnd" to true.`
-      : "",
+    phaseBlock(p.phase, p.turnIndex, p.maxTurns, s.closingPrompt),
   ].filter(Boolean).join("\n");
 }

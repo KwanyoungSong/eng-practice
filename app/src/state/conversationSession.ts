@@ -9,7 +9,7 @@ export const TRANSITIONS: Record<ConvStatus, ConvStatus[]> = {
   idle: ["speaking", "listening", "sending", "ended"],
   speaking: ["idle", "ended"],
   listening: ["idle", "sending", "error", "ended"],
-  sending: ["speaking", "error", "ended"],
+  sending: ["speaking", "idle", "error", "ended"],
   error: ["idle", "sending", "ended"],
   ended: [],
 };
@@ -29,6 +29,8 @@ export interface ConversationSessionState {
   pending: Line | null;
   transition(to: ConvStatus): boolean;
   addLine(l: Line): void;
+  /** 확정 전 사용자 발화 회수 (고치기) */
+  revokeLastUser(): void;
   setPending(l: Line | null): void;
   fail(e: ConvError): void;
   useHint(): void;
@@ -47,6 +49,8 @@ export const useConversationSession = create<ConversationSessionState>((set, get
     return true;
   },
   addLine: (l) => set((s) => ({ lines: [...s.lines, l], turns: s.turns + (l.speaker === "user" ? 1 : 0) })),
+  revokeLastUser: () =>
+    set((s) => (s.lines[s.lines.length - 1]?.speaker === "user" ? { lines: s.lines.slice(0, -1), turns: s.turns - 1, pending: null } : {})),
   setPending: (pending) => set({ pending }),
   fail: (error) => {
     if (get().transition("error")) set({ error });
