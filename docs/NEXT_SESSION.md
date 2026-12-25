@@ -6,9 +6,10 @@
 ## 1. 지금 위치
 - **반복:** iter-05 [4] 개발까지 완료 (TASK 17/18, TASK-102 부분 완료 → ISS-071)
 - **다음 차례:** **tester ([5] 테스트)** → `loop/iter-05/50-test-report.md`
+- **멈춘 지점:** 2026-12-26 01:05, 사람 요청으로 [5] 테스트를 중간에 멈춤. 보고서는 없고 결과도 남지 않았으므로 테스트를 새로 실행한다
+- **남은 파일 (커밋 안 함):** `app/tests/component/tester-iter05.test.tsx`, `app/tests/unit/tester-iter05.test.ts`, `proxy/tests/tester-iter05.test.ts`. 멈춘 tester가 쓴 것으로 미완성일 수 있다. 지우지 말고 새 tester가 읽고 이어 쓴다
 - **테스트 선행 조건:** 완료 (2026-12-26). 프록시 배포, iPhone·iPad 앱 재설치. 두 기기에서 앱이 열리는지는 사람 확인 필요
-- **진행 방식:** 사람이 `/next auto`로 게이트 B까지 자동 진행을 요청함. 단계마다 커밋·push한다
-- **세션이 끊겼으면:** `loop/STATUS.md`의 다음 차례를 확인하고 `/next auto`로 이어 간다
+- **재개:** `/next auto`. 사람이 게이트 B까지 자동 진행과 단계마다 커밋·push를 요청함
 
 ## 2. 재개 방법
 ```
